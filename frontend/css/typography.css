@@ -1,0 +1,116 @@
+/**
+ * ============================================================================
+ * RESPONSIVE TYPOGRAPHY & FLUID HEADINGS
+ * Inspired by:
+ * - "Web Design Fundamentals" by Rafael Sanders (Modular Scales & clamp())
+ * - "HTML and CSS: Design and Build Websites" by Jon Duckett (Visual Rhythms)
+ * ============================================================================
+ */
+
+/* Universal Reset & Text Smoothing */
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: 1rem;       /* 16px Base reading size */
+  line-height: 1.5rem;   /* 24px Line height to prevent colliding rows */
+  font-weight: 400;
+  color: var(--text-primary);
+  background-color: var(--surface-0);
+  margin: 0;
+}
+
+/* Fluid Headings using CSS clamp() */
+h1, .h1-fluid {
+  font-family: var(--font-brand);
+  font-size: clamp(2rem, 4vw + 1rem, 3rem);        /* Scales 32px -> 48px */
+  line-height: clamp(2.5rem, 5vw + 1rem, 3.5rem);   /* Scales 40px -> 56px */
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-top: 0;
+  margin-bottom: var(--space-6);                    /* 24px spacing below */
+  color: var(--text-primary);
+}
+
+h2, .h2-fluid {
+  font-family: var(--font-brand);
+  font-size: clamp(1.5rem, 3vw + 1rem, 2.25rem);    /* Scales 24px -> 36px */
+  line-height: clamp(2rem, 4vw + 1rem, 2.75rem);    /* Scales 32px -> 44px */
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  margin-top: 0;
+  margin-bottom: var(--space-4);                    /* 16px spacing below */
+  color: var(--text-primary);
+}
+
+h3, .h3-fluid {
+  font-family: var(--font-ai);
+  font-size: clamp(1.25rem, 2vw + 0.875rem, 1.5rem);/* Scales 20px -> 24px */
+  line-height: clamp(1.75rem, 2vw + 1.25rem, 2rem); /* Scales 28px -> 32px */
+  font-weight: 600;
+  margin-top: 0;
+  margin-bottom: var(--space-3);                    /* 12px spacing below */
+  color: var(--text-primary);
+}
+
+h4, .h4-fluid {
+  font-family: var(--font-ui);
+  font-size: 1.125rem;   /* 18px */
+  line-height: 1.5rem;   /* 24px */
+  font-weight: 600;
+  margin-top: 0;
+  margin-bottom: var(--space-2);
+  color: var(--text-primary);
+}
+
+p, .text-body {
+  font-size: 1rem;       /* 16px */
+  line-height: 1.5rem;   /* 24px */
+  font-weight: 400;
+  color: var(--text-secondary);
+  max-width: var(--max-measure);
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+}
+
+.text-body-sm, .caption, .meta-text {
+  font-size: 0.875rem;   /* 14px */
+  line-height: 1.25rem;  /* 20px */
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.text-xs {
+  font-size: 0.75rem;    /* 12px */
+  line-height: 1rem;     /* 16px */
+  font-weight: 500;
+}
+
+/* Monospace Code & Telemetry */
+code, pre, .font-code {
+  font-family: var(--font-code);
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
+}
+
+pre {
+  background: rgba(0, 0, 0, 0.4);
+  border: var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  overflow-x: auto;
+}
+
+/* Text Accent Utilities */
+.text-cyan { color: var(--brand-primary); }
+.text-red { color: var(--brand-danger); }
+.text-emerald { color: var(--brand-success); }
+.text-gold { color: var(--brand-warning); }
+.text-white { color: #FFFFFF; }
+.text-glow-cyan { text-shadow: 0 0 10px var(--brand-primary-glow); }
+.text-glow-red { text-shadow: 0 0 10px var(--brand-danger-glow); }

@@ -1,0 +1,115 @@
+/**
+ * ============================================================================
+ * DESIGN TOKENS ARCHITECTURE
+ * Inspired by:
+ * - "Web Design Fundamentals" by Rafael Sanders (8px Grid & Spatial Rhythm)
+ * - "Frontend Architecture for Design Systems" by Micah Godbolt
+ * ============================================================================
+ */
+
+:root {
+  /* --- 1. TYPOGRAPHIC BASELINE (1rem = 16px) --- */
+  font-size: 16px;
+
+  /* --- 2. AI TYPEFACES --- */
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-ai: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-code: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+  --font-brand: 'Orbitron', 'Space Grotesk', sans-serif;
+
+  /* --- 3. 8PX SPATIAL GRID SYSTEM (With 4px micro-increments) --- */
+  --space-0: 0;
+  --space-1: 0.25rem;  /* 4px  - Micro padding, tight icon gaps */
+  --space-2: 0.5rem;   /* 8px  - Standard baseline gap, small margin */
+  --space-3: 0.75rem;  /* 12px - Sub-heading margin, pill gap */
+  --space-4: 1rem;     /* 16px - Base unit: standard card padding, paragraph gap */
+  --space-5: 1.25rem;  /* 20px - Medium button spacing */
+  --space-6: 1.5rem;   /* 24px - Heading margin, section interior padding */
+  --space-8: 2rem;     /* 32px - Module separation */
+  --space-10: 2.5rem;  /* 40px - Major container gutter */
+  --space-12: 3rem;    /* 48px - Section padding (Mobile) */
+  --space-16: 4rem;    /* 64px - Section padding (Desktop) */
+  --space-20: 5rem;    /* 80px - Hero layout separation */
+
+  /* --- 4. THE THREE STANDARD BUTTON SIZES (WCAG & 8px Grid Aligned) --- */
+  --btn-h-sm: 2rem;       /* 32px - Small: Data-dense tables & filters */
+  --btn-h-md: 2.5rem;     /* 40px - Medium: Standard forms & navigation */
+  --btn-h-lg: 3rem;       /* 48px - Large: Hero CTAs & WCAG touch target */
+
+  /* Proportional 1:2 Button Padding (Top/Bottom x Left/Right) */
+  --btn-pad-sm: 0.375rem 0.75rem; /* 6px x 12px */
+  --btn-pad-md: 0.5rem 1rem;      /* 8px x 16px */
+  --btn-pad-lg: 0.625rem 1.5rem;  /* 10px x 24px */
+
+  /* Proportional Text-to-Icon Gaps (4px Scale) */
+  --btn-gap-sm: 0.375rem; /* 6px gap for 14px font */
+  --btn-gap-md: 0.5rem;   /* 8px gap for 16px font */
+  --btn-gap-lg: 0.75rem;  /* 12px gap for 18px+ font */
+
+  /* Icon Bounding Boxes (Line-Height Locked) */
+  --icon-size-sm: 1rem;    /* 16px x 16px */
+  --icon-size-md: 1.25rem; /* 20px x 20px */
+  --icon-size-lg: 1.5rem;  /* 24px x 24px */
+
+  /* --- 5. SPIDER-SUIT & CYBER BRAND PALETTE --- */
+  --brand-primary: #00E5FF;
+  --brand-primary-glow: rgba(0, 229, 255, 0.45);
+  --brand-primary-dim: rgba(0, 229, 255, 0.12);
+
+  --brand-danger: #E51924;
+  --brand-danger-hover: #FF2E39;
+  --brand-danger-glow: rgba(229, 25, 36, 0.55);
+  --brand-danger-dim: rgba(229, 25, 36, 0.12);
+
+  --brand-accent: #0066FF;
+  --brand-accent-glow: rgba(0, 102, 255, 0.45);
+
+  --brand-success: #10B981;
+  --brand-success-glow: rgba(16, 185, 129, 0.45);
+
+  --brand-warning: #FFCC00;
+  --brand-warning-glow: rgba(255, 204, 0, 0.45);
+
+  /* --- 6. 4-TIER HARDWARE SURFACE ELEVATIONS --- */
+  --surface-0: #07080D;                   /* Deep void background */
+  --surface-1: rgba(13, 16, 26, 0.92);    /* Primary card base */
+  --surface-2: rgba(18, 22, 36, 0.96);    /* Elevated hover / popout */
+  --surface-3: rgba(26, 32, 52, 0.85);    /* Floating dialog / HUD */
+  --surface-hover: rgba(36, 44, 70, 0.95);/* Interactive hover state */
+
+  /* --- 7. TEXT CONTRAST & READABILITY --- */
+  --text-primary: #F0F4FF;
+  --text-secondary: rgba(240, 244, 255, 0.78);
+  --text-muted: rgba(240, 244, 255, 0.55);
+  --text-dim: rgba(240, 244, 255, 0.35);
+
+  /* --- 8. PRECISE HARDWARE 1PX/2PX BORDERS --- */
+  --border-subtle: 1px solid rgba(255, 255, 255, 0.08);
+  --border-medium: 1px solid rgba(255, 255, 255, 0.14);
+  --border-prominent: 1px solid rgba(255, 255, 255, 0.22);
+  --border-cyan: 1px solid rgba(0, 229, 255, 0.45);
+  --border-red: 1px solid rgba(229, 25, 36, 0.45);
+
+  /* --- 9. CORNER RADII (Multiples of 4) --- */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  /* --- 10. ELEVATION SHADOWS --- */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.85);
+  --shadow-cyan: 0 6px 24px rgba(0, 0, 0, 0.75), 0 0 16px rgba(0, 229, 255, 0.2);
+  --shadow-red: 0 6px 24px rgba(0, 0, 0, 0.75), 0 0 16px rgba(229, 25, 36, 0.25);
+
+  /* --- 11. GPU BACKDROP BLUR --- */
+  --backdrop-glass: blur(16px);
+  --backdrop-heavy: blur(24px);
+
+  /* --- 12. OPTIMAL MEASURE & BREAKPOINTS --- */
+  --max-measure: 68ch; /* Optimal reading column width */
+  --container-max: 1280px;
+}

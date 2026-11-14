@@ -1,7 +1,7 @@
 [project]
-name = "live-dj"
-version = "0.1.0"
-description = "A live voice DJ powered by the Gemini Live API — EP1 of the Multimodal Agents Cookbook."
+name = "friday-voice-assistant"
+version = "2.0.0"
+description = "FRIDAY AI: Autonomous Real-Time Multimodal Voice Assistant & Spider-Suit OS powered by Gemini Live API."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
@@ -9,8 +9,26 @@ dependencies = [
     "google-genai>=1.20",
     "python-dotenv>=1.0",
     "websockets>=13",
-    "google-adk>=2.2",
+    "mss>=9.0",
+    "pillow>=10.0",
+    "pyautogui>=0.9",
+    "pyperclip>=1.8",
+    "psutil>=5.9",
+    "pydantic>=2.0",
+    "requests>=2.31",
+    "playwright>=1.40",
+    "spotipy>=2.23",
+    "pycaw>=20240000; sys_platform == 'win32'",
+    "comtypes>=1.4.0; sys_platform == 'win32'",
+    "screen-brightness-control>=0.27",
+    "pytest>=8.0",
+    "httpx>=0.27",
 ]
 
 [tool.uv]
 package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+pythonpath = ["."]

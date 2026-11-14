@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Master Web Architecture · Production Blueprint</title>
+  
+  <!-- Preconnect to Google Fonts for optimal font performance -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@700;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Core Modular Design System Stylesheets -->
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/typography.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/layout.css">
+
+  <style>
+    /* Specific Master Template Layout Enhancements */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(7, 8, 13, 0.88);
+      backdrop-filter: var(--backdrop-glass);
+      -webkit-backdrop-filter: var(--backdrop-glass);
+      border-bottom: var(--border-medium);
+      padding: var(--space-3) 0;
+    }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-family: var(--font-brand);
+      font-size: 1.125rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      text-decoration: none;
+      letter-spacing: 0.05em;
+    }
+    .brand-logo:hover { color: var(--brand-primary); }
+
+    .nav-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.9375rem;
+      padding: 0.375rem 0.75rem;
+      border-radius: var(--radius-xs);
+      transition: all 0.2s ease;
+    }
+    .nav-link:hover, .nav-link:focus-visible {
+      color: var(--brand-primary);
+      background: var(--brand-primary-dim);
+    }
+
+    /* Live Component Inspector Card */
+    .inspector-panel {
+      background: rgba(13, 16, 26, 0.95);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      border-radius: var(--radius-md);
+      padding: var(--space-6);
+      box-shadow: var(--shadow-cyan);
+    }
+
+    .telemetry-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: var(--space-2) 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: var(--font-code);
+      font-size: 0.875rem;
+    }
+
+    /* Accessible Skip Link */
+    .skip-link {
+      position: absolute;
+      top: -40px;
+      left: var(--space-4);
+      background: var(--brand-primary);
+      color: #000;
+      padding: var(--space-2) var(--space-4);
+      font-weight: 700;
+      z-index: 1000;
+      border-radius: var(--radius-xs);
+      transition: top 0.2s ease;
+    }
+    .skip-link:focus { top: var(--space-2); }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-dialog {
+      background: var(--surface-1);
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      border-radius: var(--radius-lg);
+      padding: var(--space-8);
+      max-width: 540px;
+      width: 90vw;
+      box-shadow: var(--shadow-lg), 0 0 32px var(--brand-primary-glow);
+      transform: translateY(20px);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .modal-backdrop.is-open .modal-dialog {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Accessibility Skip Link (WCAG AA Compliance) -->
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- 2. Semantic Site Header & Navigation (Jon Duckett Architecture) -->
+  <header class="site-header" role="banner">
+    <div class="container flex items-center justify-between">
+      <a href="/" class="brand-logo" aria-label="Spider-Suit OS Home">
+        <span style="color: var(--brand-danger); font-size: 1.25rem;">🕷️</span>
+        <span>SPIDER·SUIT OS</span>
+      </a>
+
+      <!-- Desktop Navigation Menu -->
+      <nav role="navigation" aria-label="Main Navigation" class="flex items-center gap-2">
+        <a href="#typography" class="nav-link">Typography</a>
+        <a href="#buttons" class="nav-link">Button Scale</a>
+        <a href="#grid" class="nav-link">12-Col Grid</a>
+        <a href="#components" class="nav-link">Components</a>
+        
+        <!-- Live Modal Trigger -->
+        <button type="button" id="open-modal-btn" class="btn btn-sm btn-cyber" style="margin-left: var(--space-2);">
+          <span class="btn-icon">⚡</span>
+          <span>Launch Modal</span>
+        </button>
+
+        <a href="/" class="btn btn-sm btn-primary">
+          <span>Friday Web OS</span>
+          <span class="btn-icon">↗</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 3. Semantic Main Content Area -->
+  <main id="main-content" role="main">
+
+    <!-- HERO SECTION: Fluid Typography & Large CTA (Rafael Sanders Blueprint) -->
+    <section class="hero-section" style="padding: var(--space-16) 0 var(--space-12); text-align: center;">
+      <div class="container" style="max-width: 860px;">
+        <span class="badge badge-cyan" style="margin-bottom: var(--space-4);">
+          <span class="status-pulse-dot"></span>
+          8PX SPATIAL SYSTEM · ZERO FRAMEWORK BLOAT
+        </span>
+        
+        <h1 class="h1-fluid">
+          Master Modern Web Architecture From Scratch
+        </h1>
+
+        <p class="text-body" style="margin: 0 auto var(--space-8); font-size: 1.125rem; line-height: 1.75rem;">
+          Synthesized directly from <strong style="color: #fff;">Rafael Sanders</strong>, <strong style="color: #fff;">Jon Duckett</strong>, <strong style="color: #fff;">David Flanagan</strong>, and <strong style="color: #fff;">Micah Godbolt</strong>. Built with 100% pure semantic HTML5, fluid responsive CSS tokens, and high-performance vanilla JavaScript.
+        </p>
+
+        <!-- Large CTA Buttons with 1:2 Proportional Padding & 12px Icon Gaps -->
+        <div class="flex items-center justify-center gap-4 flex-wrap">
+          <a href="#buttons" class="btn btn-lg btn-danger">
+            <span class="btn-icon">🚀</span>
+            <span>Explore The 3 Button Sizes</span>
+          </a>
+          <button type="button" id="hero-inspect-btn" class="btn btn-lg btn-secondary">
+            <span class="btn-icon">📐</span>
+            <span>Live Box-Model Inspector</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: THE THREE STANDARD BUTTON SIZES & LIVE INSPECTOR -->
+    <section id="buttons" style="padding: var(--space-12) 0; background: rgba(0, 0, 0, 0.25);">
+      <div class="container">
+        <div style="text-align: center; margin-bottom: var(--space-8);">
+          <h2 class="h2-fluid">The Three Standard Web Button Sizes</h2>
+          <p class="text-body" style="margin: 0 auto;">
+            Every button dimension scales precisely from the 16px baseline (1rem) using the 8px grid system with strict line-height locking.
+          </p>
+        </div>
+
+        <div class="grid-12">
+          <!-- Button Showcase Column -->
+          <div class="col-12 col-lg-6 flex flex-col gap-6">
+            
+            <!-- 1. Small Button (32px) -->
+            <div class="card" id="card-btn-sm">
+              <div class="flex items-center justify-between" style="margin-bottom: var(--space-3);">
+                <div>
+                  <h3 style="font-size: 1.125rem; margin: 0;">1. Small (SM) · 32px Height</h3>
+                  <span class="caption">Data-dense dashboards, tables, filtering controls</span>
+                </div>
+                <span class="badge badge-green">32px Locked</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <button type="button" class="btn btn-sm btn-primary inspectable-btn" data-size="sm">
+                  <span class="btn-icon">⚡</span>
+                  <span>Small Primary</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-cyber inspectable-btn" data-size="sm">
+                  <span class="btn-icon">🔍</span>
+                  <span>Filter</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-secondary inspectable-btn" data-size="sm">
+                  <span>Cancel</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. Medium Button (40px) -->
+            <div class="card" id="card-btn-md">
+              <div class="flex items-center justify-between" style="margin-bottom: var(--space-3);">
+                <div>
+                  <h3 style="font-size: 1.125rem; margin: 0;">2. Medium (MD) · 40px Height</h3>
+                  <span class="caption">Standard forms, navigation menus, general suit actions</span>
+                </div>
+                <span class="badge badge-cyan">40px Standard</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <button type="button" class="btn btn-md btn-primary inspectable-btn" data-size="md">
+                  <span class="btn-icon">🎙️</span>
+                  <span>Medium Action</span>
+                </button>
+                <button type="button" class="btn btn-md btn-danger inspectable-btn" data-size="md">
+                  <span class="btn-icon">⏹</span>
+                  <span>Stop Comms</span>
+                </button>
+                <button type="button" class="btn btn-md btn-secondary inspectable-btn" data-size="md">
+                  <span>Options</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 3. Large Button (48px) -->
+            <div class="card" id="card-btn-lg">
+              <div class="flex items-center justify-between" style="margin-bottom: var(--space-3);">
+                <div>
+                  <h3 style="font-size: 1.125rem; margin: 0;">3. Large (LG) · 48px Height</h3>
+                  <span class="caption">Hero CTAs, marketing landing pages, WCAG mobile baseline</span>
+                </div>
+                <span class="badge badge-red">48px Touch Target</span>
+              </div>
+              <div class="flex items-center gap-3 flex-wrap">
+                <button type="button" class="btn btn-lg btn-danger inspectable-btn" data-size="lg">
+                  <span class="btn-icon">🚀</span>
+                  <span>Large Hero CTA</span>
+                </button>
+                <button type="button" class="btn btn-lg btn-cyber inspectable-btn" data-size="lg">
+                  <span class="btn-icon">📊</span>
+                  <span>Analyze Telemetry</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Real-Time Box-Model Telemetry Inspector Column -->
+          <div class="col-12 col-lg-6">
+            <div class="inspector-panel">
+              <div class="flex items-center justify-between" style="margin-bottom: var(--space-4);">
+                <div class="flex items-center gap-2">
+                  <span style="font-size: 1.25rem;">📐</span>
+                  <h3 style="margin: 0; font-size: 1.125rem;">Live DOM Box-Model Inspector</h3>
+                </div>
+                <span class="badge badge-cyan" id="inspect-target-badge">MD (40px)</span>
+              </div>
+
+              <p class="caption" style="margin-bottom: var(--space-4);">
+                Click any button on the left to inspect its live computed CSS properties in real time:
+              </p>
+
+              <div class="telemetry-stack">
+                <div class="telemetry-row">
+                  <span style="color: var(--text-muted);">Total Computed Height:</span>
+                  <span class="text-cyan" id="tel-height">40.0px</span>
+                </div>
+                <div class="telemetry-row">
+                  <span style="color: var(--text-muted);">Font Size &amp; Line Height:</span>
+                  <span class="text-white" id="tel-font">16px / 24px</span>
+                </div>
+                <div class="telemetry-row">
+                  <span style="color: var(--text-muted);">Proportional Padding:</span>
+                  <span class="text-white" id="tel-padding">8px Top/Bottom × 16px Left/Right</span>
+                </div>
+                <div class="telemetry-row">
+                  <span style="color: var(--text-muted);">Text-to-Icon Gap:</span>
+                  <span class="text-gold" id="tel-gap">8px (Proportional 4px Scale)</span>
+                </div>
+                <div class="telemetry-row">
+                  <span style="color: var(--text-muted);">Icon Bounding Box:</span>
+                  <span class="text-emerald" id="tel-icon">20px × 20px (Line-Height Locked)</span>
+                </div>
+                <div class="telemetry-row">
+                  <span style="color: var(--text-muted);">WCAG Mobile Target (Touch):</span>
+                  <span class="text-cyan" id="tel-wcag">Compliant (>= 48px on &lt;1024px)</span>
+                </div>
+              </div>
+
+              <div style="margin-top: var(--space-4); padding: var(--space-3); background: rgba(0, 0, 0, 0.4); border-radius: var(--radius-xs); border: var(--border-subtle);">
+                <span class="caption" style="font-family: var(--font-code); color: var(--text-muted);">
+                  💡 Rule: "Never use buttons under 48px in height on mobile screens. Use CSS media queries to swap desktop 40px for mobile 48px."
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: 12-COLUMN RESPONSIVE LAYOUT (Rafael Sanders Framework) -->
+    <section id="grid" style="padding: var(--space-12) 0;">
+      <div class="container">
+        <h2 class="h2-fluid" style="text-align: center; margin-bottom: var(--space-8);">
+          Modular 12-Column Responsive Layout
+        </h2>
+
+        <div class="grid-12">
+          <article class="col-12 col-md-4 card-glass">
+            <span style="font-size: 2rem;">📘</span>
+            <h3 style="margin: var(--space-2) 0;">Semantic HTML5</h3>
+            <p class="caption">
+              Clean landmarks (<code style="color: var(--brand-primary);">&lt;header&gt;</code>, <code style="color: var(--brand-primary);">&lt;nav&gt;</code>, <code style="color: var(--brand-primary);">&lt;main&gt;</code>, <code style="color: var(--brand-primary);">&lt;section&gt;</code>) ensure screen-reader accessibility and zero markup bloat.
+            </p>
+          </article>
+
+          <article class="col-12 col-md-4 card-glass">
+            <span style="font-size: 2rem;">📐</span>
+            <h3 style="margin: var(--space-2) 0;">8px Spatial Grid</h3>
+            <p class="caption">
+              Consistent vertical and horizontal visual rhythm across every container, component margin, gutter, and padding.
+            </p>
+          </article>
+
+          <article class="col-12 col-md-4 card-glass">
+            <span style="font-size: 2rem;">⚡</span>
+            <h3 style="margin: var(--space-2) 0;">Pure Vanilla Engine</h3>
+            <p class="caption">
+              Asynchronous event delegation, smooth DOM manipulation, and decoupled state management without heavyweight JS dependencies.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ACCESSIBLE FORM & INPUT COMPONENTS -->
+    <section id="components" style="padding: var(--space-12) 0; background: rgba(0, 0, 0, 0.25);">
+      <div class="container" style="max-width: 680px;">
+        <div class="card">
+          <h2 style="font-size: 1.5rem; margin-bottom: var(--space-2);">Standard 40px Input Form Controls</h2>
+          <p class="caption" style="margin-bottom: var(--space-6);">
+            Inputs adhere to the 40px Medium component height with high-contrast active states.
+          </p>
+
+          <form id="demo-form" onsubmit="event.preventDefault(); alert('Form submitted using pure vanilla JS validation!');">
+            <div style="margin-bottom: var(--space-4);">
+              <label for="demo-name" class="caption" style="display: block; margin-bottom: var(--space-1); font-weight: 600; color: #fff;">
+                Project Name
+              </label>
+              <input type="text" id="demo-name" class="input" placeholder="e.g. Next-Gen Voice Assistant" required />
+            </div>
+
+            <div style="margin-bottom: var(--space-4);">
+              <label for="demo-size" class="caption" style="display: block; margin-bottom: var(--space-1); font-weight: 600; color: #fff;">
+                Primary Layout Architecture
+              </label>
+              <select id="demo-size" class="select">
+                <option value="pure">Path A: Pure Code (HTML5 / CSS3 / Vanilla JS)</option>
+                <option value="framework">Path B: Advanced Framework Architecture</option>
+              </select>
+            </div>
+
+            <div class="flex items-center justify-end gap-3" style="margin-top: var(--space-6);">
+              <button type="reset" class="btn btn-md btn-secondary">Reset</button>
+              <button type="submit" class="btn btn-md btn-primary">
+                <span class="btn-icon">💾</span>
+                <span>Save Architecture</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 4. Semantic Site Footer (Jon Duckett Outline) -->
+  <footer role="contentinfo" style="border-top: var(--border-medium); padding: var(--space-8) 0; background: rgba(7, 8, 13, 0.95);">
+    <div class="container flex items-center justify-between flex-wrap gap-4">
+      <div class="flex items-center gap-2">
+        <span style="color: var(--brand-danger);">🕷️</span>
+        <span class="caption" style="color: var(--text-secondary);">
+          © 2026 Spider-Suit OS · Built in accordance with Rafael Sanders &amp; Jon Duckett master blueprints.
+        </span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/" class="nav-link">Main Voice Agent</a>
+        <a href="#buttons" class="nav-link">Button Tokens</a>
+        <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 5. Accessible Vanilla Modal Dialog (Focus Trap & ESC listener) -->
+  <div id="demo-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="flex items-center justify-between" style="margin-bottom: var(--space-4);">
+        <h3 id="modal-title" style="margin: 0; color: var(--brand-primary);">Accessible Vanilla Modal</h3>
+        <button type="button" id="close-modal-btn" class="btn btn-sm btn-ghost" aria-label="Close modal">
+          ✕
+        </button>
+      </div>
+
+      <p class="text-body" style="font-size: 0.9375rem;">
+        This modal dialog is implemented in 100% pure vanilla JavaScript following the teachings of <strong style="color: #fff;">David Flanagan</strong> and <strong style="color: #fff;">Marijn Haverbeke</strong>:
+      </p>
+
+      <ul style="color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; padding-left: var(--space-4); margin-bottom: var(--space-6);">
+        <li>Focus is trapped inside the dialog while open.</li>
+        <li>Pressing the <kbd style="background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px;">Escape</kbd> key immediately closes the dialog.</li>
+        <li>Full ARIA landmarks (<code style="color: var(--brand-primary);">role="dialog"</code>, <code style="color: var(--brand-primary);">aria-modal="true"</code>).</li>
+      </ul>
+
+      <div class="flex items-center justify-end gap-3">
+        <button type="button" class="btn btn-md btn-secondary" id="modal-cancel-btn">Close</button>
+        <button type="button" class="btn btn-md btn-primary" id="modal-confirm-btn">
+          <span class="btn-icon">✓</span>
+          <span>Got it!</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Master Template Controller Script -->
+  <script src="/master-template/app.js"></script>
+</body>
+</html>

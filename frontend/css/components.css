@@ -1,0 +1,272 @@
+/**
+ * ============================================================================
+ * COMPONENT BLUEPRINTS & THE THREE STANDARD BUTTON SIZES
+ * Inspired by:
+ * - "Web Design Fundamentals" by Rafael Sanders (1:2 Padding Rule & Gap Scale)
+ * - "Frontend Architecture for Design Systems" by Micah Godbolt (Reusable UI)
+ * ============================================================================
+ */
+
+/* ==========================================================================
+   BUTTON FOUNDATION
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  vertical-align: middle;
+  border: 1px solid transparent;
+  outline: none;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+}
+
+.btn:disabled, .btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+  transform: none !important;
+}
+
+/* --- Visual Center & Line-Height Locking --- */
+.btn .btn-icon,
+.btn .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: inherit;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* ==========================================================================
+   THE 3 STRICT BUTTON SIZES (8px Grid & Relative Units)
+   ========================================================================== */
+
+/* 1. Small (SM) - 32px Height: Tables, data-dense dashboards, filtering */
+.btn-sm, .btn-small {
+  font-size: 0.875rem;          /* 14px */
+  line-height: 1.25rem;         /* 20px */
+  font-weight: 500;
+  padding: var(--btn-pad-sm);   /* 6px Top/Bottom, 12px Left/Right */
+  height: var(--btn-h-sm);      /* Fixed 32px height */
+  border-radius: var(--radius-xs); /* 4px curve */
+  gap: var(--btn-gap-sm);       /* 6px gap (4px scale) */
+}
+.btn-sm .btn-icon, .btn-sm .icon,
+.btn-small .btn-icon, .btn-small .icon {
+  width: var(--icon-size-sm);   /* 16px x 16px */
+  height: var(--icon-size-sm);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* 2. Medium (MD) - 40px Height: Standard forms, navigation, suit actions */
+.btn-md, .btn-medium, .btn-default {
+  font-size: 1rem;              /* 16px */
+  line-height: 1.5rem;          /* 24px */
+  font-weight: 500;
+  padding: var(--btn-pad-md);   /* 8px Top/Bottom, 16px Left/Right */
+  height: var(--btn-h-md);      /* Fixed 40px height */
+  border-radius: var(--radius-sm); /* 6px - 8px curve */
+  gap: var(--btn-gap-md);       /* 8px baseline gap */
+}
+.btn-md .btn-icon, .btn-md .icon,
+.btn-medium .btn-icon, .btn-medium .icon,
+.btn-default .btn-icon, .btn-default .icon {
+  width: var(--icon-size-md);   /* 20px x 20px */
+  height: var(--icon-size-md);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+/* 3. Large (LG) - 48px Height: Marketing landing page CTAs, Hero CTAs, Mobile WCAG */
+.btn-lg, .btn-large {
+  font-size: 1.125rem;          /* 18px */
+  line-height: 1.75rem;         /* 28px */
+  font-weight: 600;
+  padding: var(--btn-pad-lg);   /* 10px Top/Bottom, 24px Left/Right */
+  height: var(--btn-h-lg);      /* Fixed 48px height */
+  border-radius: var(--radius-sm); /* 8px curve */
+  gap: var(--btn-gap-lg);       /* 12px gap */
+}
+.btn-lg .btn-icon, .btn-lg .icon,
+.btn-large .btn-icon, .btn-large .icon {
+  width: var(--icon-size-lg);   /* 24px x 24px */
+  height: var(--icon-size-lg);
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+
+/* ==========================================================================
+   BUTTON VISUAL THEMES
+   ========================================================================== */
+.btn-primary {
+  background: var(--brand-primary);
+  color: #07080D;
+  border-color: var(--brand-primary);
+  font-weight: 700;
+  box-shadow: var(--shadow-cyan);
+}
+.btn-primary:hover {
+  background: #33ECFF;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px rgba(0, 229, 255, 0.4);
+}
+
+.btn-cyber {
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--brand-primary);
+  border: var(--border-cyan);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.15);
+}
+.btn-cyber:hover {
+  background: rgba(0, 229, 255, 0.22);
+  transform: translateY(-1px);
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.35);
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, var(--brand-danger) 0%, #99000F 100%);
+  color: #FFFFFF;
+  border: 1px solid #FF4D57;
+  box-shadow: var(--shadow-red);
+}
+.btn-danger:hover {
+  background: linear-gradient(135deg, var(--brand-danger-hover) 0%, #B30012 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px rgba(229, 25, 36, 0.45);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  border: var(--border-medium);
+}
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--border-prominent);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: transparent;
+}
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   CARDS & CONTAINERS
+   ========================================================================== */
+.card {
+  background: var(--surface-1);
+  border: var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.card:hover {
+  border-color: var(--border-prominent);
+}
+
+.card-glass {
+  background: rgba(13, 16, 26, 0.88);
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md), 0 0 16px rgba(0, 229, 255, 0.1);
+  backdrop-filter: var(--backdrop-glass);
+  -webkit-backdrop-filter: var(--backdrop-glass);
+}
+
+.card-glass:hover {
+  border-color: rgba(0, 229, 255, 0.5);
+  box-shadow: var(--shadow-lg), 0 0 24px rgba(0, 229, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   FORM INPUTS (8px Grid & Relative Units)
+   ========================================================================== */
+.input, .select, .textarea {
+  width: 100%;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--text-primary);
+  background: rgba(7, 8, 13, 0.8);
+  border: var(--border-medium);
+  border-radius: var(--radius-xs);
+  padding: 0.5rem 0.75rem;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input, .select {
+  height: var(--btn-h-md); /* 40px Height */
+}
+
+.input:focus, .select:focus, .textarea:focus {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.2);
+}
+
+/* ==========================================================================
+   BADGES & PILLS
+   ========================================================================== */
+.badge, .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.badge-cyan {
+  background: var(--brand-primary-dim);
+  color: var(--brand-primary);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+}
+
+.badge-red {
+  background: var(--brand-danger-dim);
+  color: #F87171;
+  border: 1px solid rgba(229, 25, 36, 0.4);
+}
+
+.badge-green {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34D399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.status-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-success);
+  box-shadow: 0 0 8px var(--brand-success);
+  animation: statusPulse 2s infinite ease-in-out;
+}
+
+@keyframes statusPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}

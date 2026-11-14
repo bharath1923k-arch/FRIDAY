@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Friday 8K Desktop Overlay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: 'Consolas', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    .hud-card {
+      width: 100%;
+      height: 100%;
+      background: rgba(10, 15, 29, 0.78);
+      backdrop-filter: blur(20px) saturate(200%);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      border: 1.5px solid rgba(0, 229, 255, 0.6);
+      border-radius: 18px;
+      box-shadow: 0 0 30px rgba(0, 229, 255, 0.25), inset 0 0 15px rgba(0, 229, 255, 0.15);
+      display: flex;
+      align-items: center;
+      padding: 10px 16px;
+      position: relative;
+      -webkit-app-region: drag;
+      cursor: grab;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .hud-card:active {
+      cursor: grabbing;
+    }
+
+    .hud-card:hover {
+      border-color: rgba(0, 229, 255, 0.9);
+      box-shadow: 0 0 35px rgba(0, 229, 255, 0.4), inset 0 0 20px rgba(0, 229, 255, 0.25);
+    }
+
+    /* Hologram Canvas Container */
+    .orb-box {
+      width: 75px;
+      height: 75px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      -webkit-app-region: no-drag;
+    }
+
+    canvas#orbCanvas {
+      width: 75px;
+      height: 75px;
+    }
+
+    /* Content Area */
+    .hud-content {
+      flex: 1;
+      margin-left: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .hud-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: #00e5ff;
+      text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+    }
+
+    .hud-badge {
+      font-size: 10px;
+      font-weight: 700;
+      color: #00ffcc;
+      background: rgba(0, 255, 204, 0.15);
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 255, 204, 0.4);
+    }
+
+    .hud-status {
+      font-size: 11px;
+      color: #a0ecff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: 'Consolas', monospace;
+    }
+
+    /* Control Buttons */
+    .hud-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      -webkit-app-region: no-drag;
+    }
+
+    .hud-btn {
+      background: rgba(0, 229, 255, 0.12);
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      color: #00e5ff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .hud-btn:hover {
+      background: rgba(0, 229, 255, 0.35);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn.orange {
+      background: rgba(255, 153, 0, 0.12);
+      border-color: rgba(255, 153, 0, 0.4);
+      color: #ff9900;
+    }
+
+    .hud-btn.orange:hover {
+      background: rgba(255, 153, 0, 0.35);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 153, 0, 0.5);
+    }
+
+    /* Close Button */
+    .close-btn {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      color: #ff3366;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+      transition: transform 0.2s, color 0.2s;
+    }
+
+    .close-btn:hover {
+      color: #ff99bb;
+      transform: scale(1.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="hud-card">
+    <div class="close-btn" onclick="closeOverlay()">✕</div>
+    
+    <div class="orb-box">
+      <canvas id="orbCanvas" width="150" height="150"></canvas>
+    </div>
+
+    <div class="hud-content">
+      <div class="hud-header">
+        <span class="hud-title">FRIDAY 8K</span>
+        <span class="hud-badge" id="telemetryBadge">CPU 8%</span>
+      </div>
+      <div class="hud-status" id="statusText">HUD Online | Tap TALK to connect</div>
+      
+      <div class="hud-actions">
+        <button class="hud-btn" onclick="openWebUI()">🎙️ TALK</button>
+        <button class="hud-btn orange" onclick="openWebUI()">🌐 DASHBOARD</button>
+        <button class="hud-btn" onclick="openLeetCode()">⚡ LEETCODE</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 8K HiDPI Canvas Rendering Engine
+    const canvas = document.getElementById('orbCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Scale for Crisp 8K Retina rendering
+    const dpr = window.devicePixelRatio || 2;
+    canvas.width = 150 * dpr;
+    canvas.height = 150 * dpr;
+    ctx.scale(dpr, dpr);
+
+    let angle = 0;
+    let pulse = 0;
+    let state = "idle"; // idle | listening | thinking | speaking
+
+    function drawSpiderOrb() {
+      ctx.clearRect(0, 0, 150, 150);
+      const cx = 75;
+      const cy = 75;
+      
+      pulse += 0.06;
+      angle += 0.03;
+      const baseR = 24 + Math.sin(pulse) * 3.5;
+
+      // Outer Cyan Glowing Ring
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * 1.5, angle, angle + Math.PI * 1.3);
+      ctx.strokeStyle = state === 'speaking' ? '#ff0055' : '#00e5ff';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      ctx.restore();
+
+      // Middle Red Ring with Orbiting Node
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * 1.2, -angle * 1.5, -angle * 1.5 + Math.PI * 1.1);
+      ctx.strokeStyle = '#ff1a40';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#ff1a40';
+      ctx.shadowBlur = 10;
+      ctx.stroke();
+
+      const nodeX = cx + baseR * 1.2 * Math.cos(-angle * 1.5);
+      const nodeY = cy + baseR * 1.2 * Math.sin(-angle * 1.5);
+      ctx.beginPath();
+      ctx.arc(nodeX, nodeY, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+
+      // Core Glowing Spider Mask Base
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * 0.9, 0, Math.PI * 2);
+      ctx.fillStyle = state === 'speaking' ? '#ff0055' : '#00e5ff';
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 20;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Spider Suit Eye Polygons
+      const r = baseR * 0.9;
+      const eyeScale = r / 30.0;
+
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#050814';
+      ctx.lineWidth = 2;
+
+      // Left Eye
+      ctx.beginPath();
+      ctx.moveTo(cx - 18 * eyeScale, cy - 2 * eyeScale);
+      ctx.lineTo(cx - 8 * eyeScale, cy - 12 * eyeScale);
+      ctx.lineTo(cx - 2 * eyeScale, cy - 3 * eyeScale);
+      ctx.lineTo(cx - 9 * eyeScale, cy + 7 * eyeScale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right Eye
+      ctx.beginPath();
+      ctx.moveTo(cx + 18 * eyeScale, cy - 2 * eyeScale);
+      ctx.lineTo(cx + 8 * eyeScale, cy - 12 * eyeScale);
+      ctx.lineTo(cx + 2 * eyeScale, cy - 3 * eyeScale);
+      ctx.lineTo(cx + 9 * eyeScale, cy + 7 * eyeScale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      requestAnimationFrame(drawSpiderOrb);
+    }
+
+    drawSpiderOrb();
+
+    function openWebUI() {
+      if (window.pywebview && window.pywebview.api) {
+        window.pywebview.api.open_dashboard();
+      } else {
+        window.open('http://127.0.0.1:8000', '_blank');
+      }
+    }
+
+    function openLeetCode() {
+      if (window.pywebview && window.pywebview.api) {
+        window.pywebview.api.open_dashboard();
+      } else {
+        window.open('http://127.0.0.1:8000', '_blank');
+      }
+    }
+
+    function closeOverlay() {
+      if (window.pywebview && window.pywebview.api) {
+        window.pywebview.api.close();
+      } else {
+        window.close();
+      }
+    }
+
+    // Live Telemetry Poller
+    setInterval(async () => {
+      try {
+        const res = await fetch('/api/spider-sense/status');
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById('telemetryBadge').textContent = `CPU ${data.cpu_percent || 12}% | RAM ${data.ram_percent || 45}%`;
+        }
+      } catch (e) {}
+    }, 2500);
+  </script>
+</body>
+</html>

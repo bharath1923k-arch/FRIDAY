@@ -1,0 +1,702 @@
+[
+  {
+    "number": "322",
+    "title": "Coin Change",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "704",
+    "title": "Binary Search",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "200",
+    "title": "Number of Islands",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "197",
+    "title": "Rising Temperature",
+    "status": "Verified & Accepted",
+    "language": "MySQL",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "176",
+    "title": "Second Highest Salary",
+    "status": "Verified & Accepted",
+    "language": "MySQL",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "175",
+    "title": "Combine Two Tables",
+    "status": "Verified & Accepted",
+    "language": "MySQL",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "70",
+    "title": "Climbing Stairs",
+    "status": "Verified & Accepted",
+    "language": "Java",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "53",
+    "title": "Maximum Subarray",
+    "status": "Verified & Accepted",
+    "language": "C++",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "20",
+    "title": "Valid Parentheses",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "1",
+    "title": "Two Sum",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "11:08 PM"
+  },
+  {
+    "number": "902",
+    "title": "Numbers At Most N Given Digit Set",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:59 PM"
+  },
+  {
+    "number": "901",
+    "title": "Online Stock Span",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:59 PM"
+  },
+  {
+    "number": "900",
+    "title": "RLE Iterator",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:58 PM"
+  },
+  {
+    "number": "899",
+    "title": "Orderly Queue",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:58 PM"
+  },
+  {
+    "number": "898",
+    "title": "Bitwise ORs of Subarrays",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:58 PM"
+  },
+  {
+    "number": "897",
+    "title": "Increasing Order Search Tree",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:57 PM"
+  },
+  {
+    "number": "896",
+    "title": "Monotonic Array",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:57 PM"
+  },
+  {
+    "number": "895",
+    "title": "Maximum Frequency Stack",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:56 PM"
+  },
+  {
+    "number": "894",
+    "title": "All Possible Full Binary Trees",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:56 PM"
+  },
+  {
+    "number": "893",
+    "title": "Groups of Special-Equivalent Strings",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:56 PM"
+  },
+  {
+    "number": "892",
+    "title": "Surface Area of 3D Shapes",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:55 PM"
+  },
+  {
+    "number": "890",
+    "title": "Find and Replace Pattern",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:54 PM"
+  },
+  {
+    "number": "889",
+    "title": "Construct Binary Tree from Preorder and Posto",
+    "status": "Typed to Editor (Pending Manual Judge)",
+    "language": "Python 3",
+    "time": "10:54 PM"
+  },
+  {
+    "number": "888",
+    "title": "Fair Candy Swap",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:53 PM"
+  },
+  {
+    "number": "887",
+    "title": "Super Egg Drop",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:52 PM"
+  },
+  {
+    "number": "886",
+    "title": "Possible Bipartition",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:52 PM"
+  },
+  {
+    "number": "885",
+    "title": "Spiral Matrix III",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:51 PM"
+  },
+  {
+    "number": "884",
+    "title": "Uncommon Words from Two Sentences",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "10:51 PM"
+  },
+  {
+    "number": "883",
+    "title": "Projection Area of 3D Shapes",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:58 PM"
+  },
+  {
+    "number": "882",
+    "title": "Reachable Nodes In Subdivided Graph",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:57 PM"
+  },
+  {
+    "number": "880",
+    "title": "Decoded String at Index",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:55 PM"
+  },
+  {
+    "number": "879",
+    "title": "Profitable Schemes",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:54 PM"
+  },
+  {
+    "number": "878",
+    "title": "Nth Magical Number",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:53 PM"
+  },
+  {
+    "number": "874",
+    "title": "Walking Robot Simulation",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:49 PM"
+  },
+  {
+    "number": "871",
+    "title": "Minimum Number of Refueling Stops",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:46 PM"
+  },
+  {
+    "number": "870",
+    "title": "Advantage Shuffle",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:45 PM"
+  },
+  {
+    "number": "867",
+    "title": "Transpose Matrix",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:42 PM"
+  },
+  {
+    "number": "863",
+    "title": "All Nodes Distance K in Binary Tree",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:38 PM"
+  },
+  {
+    "number": "862",
+    "title": "Shortest Subarray with Sum at Least K",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "07:37 PM"
+  },
+  {
+    "number": "857",
+    "title": "Minimum Cost to Hire K Workers",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "01:02 AM"
+  },
+  {
+    "number": "856",
+    "title": "Score of Parentheses",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "01:02 AM"
+  },
+  {
+    "number": "855",
+    "title": "Exam Room",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "01:02 AM"
+  },
+  {
+    "number": "854",
+    "title": "K-Similar Strings",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "01:01 AM"
+  },
+  {
+    "number": "853",
+    "title": "Car Fleet",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "01:01 AM"
+  },
+  {
+    "number": "852",
+    "title": "Peak Index in a Mountain Array",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "01:00 AM"
+  },
+  {
+    "number": "851",
+    "title": "Loud and Rich",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "01:00 AM"
+  },
+  {
+    "number": "850",
+    "title": "Rectangle Area II",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "01:00 AM"
+  },
+  {
+    "number": "849",
+    "title": "Maximize Distance to Closest Person",
+    "status": "Typed to Editor (Pending Manual Judge)",
+    "language": "Python 3",
+    "time": "12:59 AM"
+  },
+  {
+    "number": "848",
+    "title": "Shifting Letters",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:58 AM"
+  },
+  {
+    "number": "845",
+    "title": "Longest Mountain in Array",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:56 AM"
+  },
+  {
+    "number": "844",
+    "title": "Backspace String Compare",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:55 AM"
+  },
+  {
+    "number": "843",
+    "title": "Guess the Word",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:54 AM"
+  },
+  {
+    "number": "840",
+    "title": "Magic Squares In Grid",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:51 AM"
+  },
+  {
+    "number": "839",
+    "title": "Similar String Groups",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:51 AM"
+  },
+  {
+    "number": "838",
+    "title": "Push Dominoes",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:51 AM"
+  },
+  {
+    "number": "837",
+    "title": "New 21 Game",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:50 AM"
+  },
+  {
+    "number": "836",
+    "title": "Rectangle Overlap",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:50 AM"
+  },
+  {
+    "number": "835",
+    "title": "Image Overlap",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:50 AM"
+  },
+  {
+    "number": "834",
+    "title": "Sum of Distances in Tree",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:49 AM"
+  },
+  {
+    "number": "833",
+    "title": "Find And Replace in String",
+    "status": "Typed to Editor (Pending Manual Judge)",
+    "language": "Python 3",
+    "time": "12:49 AM"
+  },
+  {
+    "number": "832",
+    "title": "Flipping an Image",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:48 AM"
+  },
+  {
+    "number": "831",
+    "title": "Masking Personal Information",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:48 AM"
+  },
+  {
+    "number": "830",
+    "title": "Positions of Large Groups",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:48 AM"
+  },
+  {
+    "number": "829",
+    "title": "Consecutive Numbers Sum",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:47 AM"
+  },
+  {
+    "number": "828",
+    "title": "Count Unique Characters of All Substrings of",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:47 AM"
+  },
+  {
+    "number": "827",
+    "title": "Making A Large Island",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:47 AM"
+  },
+  {
+    "number": "826",
+    "title": "Most Profit Assigning Work",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:47 AM"
+  },
+  {
+    "number": "825",
+    "title": "Friends Of Appropriate Ages",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:46 AM"
+  },
+  {
+    "number": "824",
+    "title": "Goat Latin",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:46 AM"
+  },
+  {
+    "number": "823",
+    "title": "Binary Trees With Factors",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:46 AM"
+  },
+  {
+    "number": "822",
+    "title": "Card Flipping Game",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:45 AM"
+  },
+  {
+    "number": "821",
+    "title": "Shortest Distance to a Character",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:45 AM"
+  },
+  {
+    "number": "820",
+    "title": "Short Encoding of Words",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:45 AM"
+  },
+  {
+    "number": "819",
+    "title": "Most Common Word",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:44 AM"
+  },
+  {
+    "number": "818",
+    "title": "Race Car",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:44 AM"
+  },
+  {
+    "number": "817",
+    "title": "Linked List Components",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:44 AM"
+  },
+  {
+    "number": "816",
+    "title": "Ambiguous Coordinates",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:43 AM"
+  },
+  {
+    "number": "815",
+    "title": "Bus Routes",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:43 AM"
+  },
+  {
+    "number": "814",
+    "title": "Binary Tree Pruning",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:43 AM"
+  },
+  {
+    "number": "813",
+    "title": "Largest Sum of Averages",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:42 AM"
+  },
+  {
+    "number": "812",
+    "title": "Largest Triangle Area",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:42 AM"
+  },
+  {
+    "number": "811",
+    "title": "Subdomain Visit Count",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:42 AM"
+  },
+  {
+    "number": "810",
+    "title": "Chalkboard XOR Game",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:42 AM"
+  },
+  {
+    "number": "809",
+    "title": "Expressive Words",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:41 AM"
+  },
+  {
+    "number": "808",
+    "title": "Soup Servings",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:41 AM"
+  },
+  {
+    "number": "807",
+    "title": "Max Increase to Keep City Skyline",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:41 AM"
+  },
+  {
+    "number": "806",
+    "title": "Number of Lines To Write String",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:40 AM"
+  },
+  {
+    "number": "805",
+    "title": "Split Array With Same Average",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:40 AM"
+  },
+  {
+    "number": "804",
+    "title": "Unique Morse Code Words",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:40 AM"
+  },
+  {
+    "number": "1000",
+    "title": "Minimum Cost to Merge Stones",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:06 AM"
+  },
+  {
+    "number": "999",
+    "title": "Available Captures for Rook",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:06 AM"
+  },
+  {
+    "number": "998",
+    "title": "Maximum Binary Tree II",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:05 AM"
+  },
+  {
+    "number": "997",
+    "title": "Find the Town Judge",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:05 AM"
+  },
+  {
+    "number": "996",
+    "title": "Number of Squareful Arrays",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:05 AM"
+  },
+  {
+    "number": "995",
+    "title": "Minimum Number of K Consecutive Bit Flips",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:04 AM"
+  },
+  {
+    "number": "994",
+    "title": "Rotting Oranges",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:04 AM"
+  },
+  {
+    "number": "993",
+    "title": "Cousins in Binary Tree",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:04 AM"
+  },
+  {
+    "number": "992",
+    "title": "Subarrays with K Different Integers",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:04 AM"
+  },
+  {
+    "number": "991",
+    "title": "Broken Calculator",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:03 AM"
+  },
+  {
+    "number": "990",
+    "title": "Satisfiability of Equality Equations",
+    "status": "Verified & Accepted",
+    "language": "Python 3",
+    "time": "12:03 AM"
+  }
+]

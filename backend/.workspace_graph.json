@@ -1,0 +1,845 @@
+{
+  "workspace_root": "D:\\Voice Assisstant\\backend",
+  "total_python_modules": 41,
+  "total_classes": 27,
+  "total_functions": 136,
+  "total_dependencies": 300,
+  "modules": {
+    "app_finder.py": {
+      "file": "app_finder.py",
+      "classes": [],
+      "functions": [
+        "find_in_registry",
+        "search_start_menu",
+        "launch_application"
+      ],
+      "imports": [
+        "os",
+        "glob",
+        "logging",
+        "pathlib",
+        "sys",
+        "shutil",
+        "typing",
+        "subprocess",
+        "winreg"
+      ],
+      "lines_of_code": 221
+    },
+    "audio_memo.py": {
+      "file": "audio_memo.py",
+      "classes": [
+        "AudioMemoService"
+      ],
+      "functions": [],
+      "imports": [
+        "logging",
+        "pathlib",
+        "typing",
+        "sqlite3",
+        "time",
+        "backend.memory_service",
+        "wave"
+      ],
+      "lines_of_code": 141
+    },
+    "automation_agent.py": {
+      "file": "automation_agent.py",
+      "classes": [
+        "ToolExecutionRequest",
+        "LeetCodeSolveRequest",
+        "LeetCodeTypeRequest"
+      ],
+      "functions": [
+        "root",
+        "health",
+        "execute_tool",
+        "solve_leetcode",
+        "type_human_leetcode",
+        "get_automation_status"
+      ],
+      "imports": [
+        "os",
+        "logging",
+        "backend.system_controls",
+        "backend.protocol_service",
+        "pathlib",
+        "backend.spider_sense",
+        "sys",
+        "backend.tools",
+        "fastapi.middleware.cors",
+        "backend.leetcode_service",
+        "asyncio",
+        "typing",
+        "pydantic",
+        "fastapi"
+      ],
+      "lines_of_code": 109
+    },
+    "clipboard_service.py": {
+      "file": "clipboard_service.py",
+      "classes": [],
+      "functions": [
+        "get_clipboard_text"
+      ],
+      "imports": [
+        "logging",
+        "ctypes"
+      ],
+      "lines_of_code": 35
+    },
+    "code_agent.py": {
+      "file": "code_agent.py",
+      "classes": [
+        "ToolExecutionRequest",
+        "SolveRequest",
+        "TypeRequest",
+        "BrowserRequest",
+        "SubmitOnlineRequest",
+        "CookieUpdateRequest",
+        "HistoryRecordRequest"
+      ],
+      "functions": [
+        "root",
+        "get_status",
+        "get_history",
+        "get_preview",
+        "open_browser",
+        "update_cookies",
+        "submit_online",
+        "add_history",
+        "solve_code",
+        "solve_auto",
+        "type_human",
+        "execute_tool"
+      ],
+      "imports": [
+        "logging",
+        "pathlib",
+        "sys",
+        "fastapi.middleware.cors",
+        "backend.leetcode_service",
+        "asyncio",
+        "typing",
+        "pydantic",
+        "fastapi"
+      ],
+      "lines_of_code": 154
+    },
+    "friday_overlay.py": {
+      "file": "friday_overlay.py",
+      "classes": [
+        "FridayHUDOverlay"
+      ],
+      "functions": [
+        "launch_friday_overlay"
+      ],
+      "imports": [
+        "os",
+        "math",
+        "tkinter",
+        "sys",
+        "webbrowser",
+        "urllib.request",
+        "threading",
+        "time",
+        "json"
+      ],
+      "lines_of_code": 211
+    },
+    "git_service.py": {
+      "file": "git_service.py",
+      "classes": [],
+      "functions": [
+        "_run_git",
+        "git_status",
+        "git_diff_summary",
+        "git_commit_and_push",
+        "git_create_branch",
+        "terminal_auto_heal"
+      ],
+      "imports": [
+        "os",
+        "logging",
+        "pathlib",
+        "typing",
+        "subprocess",
+        "re"
+      ],
+      "lines_of_code": 249
+    },
+    "gotcha_send_client_content.py": {
+      "file": "gotcha_send_client_content.py",
+      "classes": [],
+      "functions": [
+        "send_mic_audio_WRONG",
+        "send_mic_audio_RIGHT"
+      ],
+      "imports": [
+        "google.genai"
+      ],
+      "lines_of_code": 28
+    },
+    "hardware_service.py": {
+      "file": "hardware_service.py",
+      "classes": [],
+      "functions": [
+        "_get_mic_endpoint",
+        "toggle_microphone",
+        "get_network_speed",
+        "get_detailed_hardware_specs",
+        "get_full_health_report",
+        "get_wifi_status"
+      ],
+      "imports": [
+        "platform",
+        "os",
+        "logging",
+        "typing",
+        "subprocess",
+        "winreg",
+        "time",
+        "psutil"
+      ],
+      "lines_of_code": 211
+    },
+    "hotkey_service.py": {
+      "file": "hotkey_service.py",
+      "classes": [
+        "HotkeyService"
+      ],
+      "functions": [
+        "init_hotkey_listener"
+      ],
+      "imports": [
+        "threading",
+        "typing",
+        "time",
+        "logging"
+      ],
+      "lines_of_code": 111
+    },
+    "karen_engine.py": {
+      "file": "karen_engine.py",
+      "classes": [
+        "KarenEngine"
+      ],
+      "functions": [],
+      "imports": [
+        "backend.snippet_service",
+        "logging",
+        "backend.system_controls",
+        "typing",
+        "sqlite3",
+        "backend.memory_service",
+        "backend.search_service"
+      ],
+      "lines_of_code": 152
+    },
+    "launch_hud_app.py": {
+      "file": "launch_hud_app.py",
+      "classes": [],
+      "functions": [
+        "launch_8k_hud"
+      ],
+      "imports": [
+        "os",
+        "pathlib",
+        "sys",
+        "ctypes",
+        "subprocess",
+        "time"
+      ],
+      "lines_of_code": 68
+    },
+    "leetcode_service.py": {
+      "file": "leetcode_service.py",
+      "classes": [
+        "LeetCodeService"
+      ],
+      "functions": [],
+      "imports": [
+        "os",
+        "logging",
+        "pathlib",
+        "google",
+        "urllib.parse",
+        "typing",
+        "urllib.request",
+        "re",
+        "dotenv",
+        "time",
+        "json",
+        "random"
+      ],
+      "lines_of_code": 883
+    },
+    "memory_agent.py": {
+      "file": "memory_agent.py",
+      "classes": [
+        "ToolExecuteRequest"
+      ],
+      "functions": [
+        "get_status",
+        "execute_tool"
+      ],
+      "imports": [
+        "backend.snippet_service",
+        "logging",
+        "backend.audio_memo",
+        "typing",
+        "pydantic",
+        "backend.system_service",
+        "fastapi",
+        "backend.memory_service"
+      ],
+      "lines_of_code": 80
+    },
+    "memory_service.py": {
+      "file": "memory_service.py",
+      "classes": [
+        "SQLiteMemoryService"
+      ],
+      "functions": [],
+      "imports": [
+        "threading",
+        "re",
+        "logging",
+        "pathlib",
+        "queue",
+        "typing",
+        "sqlite3",
+        "datetime"
+      ],
+      "lines_of_code": 419
+    },
+    "messaging_service.py": {
+      "file": "messaging_service.py",
+      "classes": [],
+      "functions": [
+        "save_contact",
+        "_resolve_phone",
+        "send_whatsapp_message",
+        "open_gmail_compose",
+        "search_gmail"
+      ],
+      "imports": [
+        "os",
+        "logging",
+        "urllib.parse",
+        "webbrowser",
+        "typing",
+        "backend.system_service",
+        "re",
+        "time",
+        "backend.memory_service"
+      ],
+      "lines_of_code": 165
+    },
+    "ollama_service.py": {
+      "file": "ollama_service.py",
+      "classes": [],
+      "functions": [
+        "format_tools_for_ollama",
+        "chat_with_ollama"
+      ],
+      "imports": [
+        "logging",
+        "backend.tools",
+        "backend.persona",
+        "typing",
+        "urllib.error",
+        "urllib.request",
+        "backend.memory_service",
+        "json"
+      ],
+      "lines_of_code": 130
+    },
+    "persona.py": {
+      "file": "persona.py",
+      "classes": [],
+      "functions": [
+        "get_friday_instruction"
+      ],
+      "imports": [
+        "backend.memory_service"
+      ],
+      "lines_of_code": 68
+    },
+    "protocol_service.py": {
+      "file": "protocol_service.py",
+      "classes": [],
+      "functions": [
+        "set_agent_protocol",
+        "get_current_protocol"
+      ],
+      "imports": [
+        "logging",
+        "backend.system_volume",
+        "backend.system_controls",
+        "typing",
+        "backend.tray_service",
+        "backend.system_service"
+      ],
+      "lines_of_code": 90
+    },
+    "pywebview_overlay.py": {
+      "file": "pywebview_overlay.py",
+      "classes": [
+        "OverlayAPI"
+      ],
+      "functions": [
+        "launch_overlay"
+      ],
+      "imports": [
+        "webview",
+        "sys",
+        "ctypes",
+        "webbrowser"
+      ],
+      "lines_of_code": 50
+    },
+    "rag_service.py": {
+      "file": "rag_service.py",
+      "classes": [
+        "RAGService"
+      ],
+      "functions": [],
+      "imports": [
+        "os",
+        "logging",
+        "math",
+        "pathlib",
+        "typing",
+        "re",
+        "dotenv",
+        "numpy",
+        "json"
+      ],
+      "lines_of_code": 318
+    },
+    "raw_minimal.py": {
+      "file": "raw_minimal.py",
+      "classes": [],
+      "functions": [
+        "ws"
+      ],
+      "imports": [
+        "fastapi.staticfiles",
+        "pathlib",
+        "google",
+        "google.genai",
+        "fastapi",
+        "asyncio",
+        "dotenv"
+      ],
+      "lines_of_code": 65
+    },
+    "raw_server.py": {
+      "file": "raw_server.py",
+      "classes": [
+        "OllamaChatRequest",
+        "RAGIngestRequest",
+        "RAGQueryRequest"
+      ],
+      "functions": [
+        "build_live_config",
+        "lifespan",
+        "add_no_cache_headers",
+        "get_index",
+        "get_main_js",
+        "get_overlay_html",
+        "handle_ollama_chat",
+        "get_ollama_status",
+        "get_spider_sense_api_status",
+        "get_sys_vol",
+        "get_sys_brightness",
+        "get_pcm_js",
+        "handle_rag_ingest",
+        "handle_rag_query",
+        "handle_rag_stats",
+        "handle_rag_clear",
+        "pop_up_friday_window",
+        "trigger_hotkey_broadcast",
+        "startup_event",
+        "dispatch_tool_via_agent_cluster",
+        "ws"
+      ],
+      "imports": [
+        "logging",
+        "backend.system_volume",
+        "google",
+        "backend.persona",
+        "backend.ollama_service",
+        "google.genai",
+        "fastapi.responses",
+        "backend.tray_service",
+        "fastapi",
+        "fastapi.staticfiles",
+        "backend.spider_sense",
+        "backend.tools",
+        "pydantic",
+        "backend.hotkey_service",
+        "os",
+        "fastapi.middleware.cors",
+        "backend.rag_service",
+        "backend.system_controls",
+        "pathlib",
+        "contextlib",
+        "asyncio",
+        "typing",
+        "json",
+        "urllib.request",
+        "backend.system_service",
+        "dotenv",
+        "backend.memory_service"
+      ],
+      "lines_of_code": 495
+    },
+    "reminder_service.py": {
+      "file": "reminder_service.py",
+      "classes": [],
+      "functions": [
+        "set_timer",
+        "_timer_countdown_task",
+        "list_active_timers",
+        "cancel_all_timers"
+      ],
+      "imports": [
+        "asyncio",
+        "typing",
+        "time",
+        "logging"
+      ],
+      "lines_of_code": 76
+    },
+    "routine_engine.py": {
+      "file": "routine_engine.py",
+      "classes": [],
+      "functions": [
+        "execute_routine"
+      ],
+      "imports": [
+        "backend.spotify_service",
+        "logging",
+        "backend.system_volume",
+        "backend.system_controls",
+        "typing",
+        "backend.system_service",
+        "backend.hardware_service"
+      ],
+      "lines_of_code": 100
+    },
+    "search_service.py": {
+      "file": "search_service.py",
+      "classes": [],
+      "functions": [
+        "get_weather",
+        "search_web"
+      ],
+      "imports": [
+        "html",
+        "logging",
+        "urllib.parse",
+        "urllib.request",
+        "re",
+        "json"
+      ],
+      "lines_of_code": 72
+    },
+    "sentinel_agent.py": {
+      "file": "sentinel_agent.py",
+      "classes": [
+        "ToolExecuteRequest"
+      ],
+      "functions": [
+        "get_status",
+        "execute_tool"
+      ],
+      "imports": [
+        "logging",
+        "backend.system_controls",
+        "backend.system_volume",
+        "backend.hardware_service",
+        "backend.spider_sense",
+        "typing",
+        "pydantic",
+        "backend.system_service",
+        "fastapi"
+      ],
+      "lines_of_code": 82
+    },
+    "snippet_service.py": {
+      "file": "snippet_service.py",
+      "classes": [
+        "SnippetService"
+      ],
+      "functions": [],
+      "imports": [
+        "logging",
+        "pathlib",
+        "typing",
+        "sqlite3",
+        "backend.memory_service"
+      ],
+      "lines_of_code": 82
+    },
+    "spider_sense.py": {
+      "file": "spider_sense.py",
+      "classes": [],
+      "functions": [
+        "register_alert_listener",
+        "unregister_alert_listener",
+        "get_spider_sense_status",
+        "_spider_sense_loop",
+        "start_spider_sense_monitor",
+        "stop_spider_sense_monitor"
+      ],
+      "imports": [
+        "logging",
+        "typing",
+        "backend.tray_service",
+        "threading",
+        "backend.hardware_service",
+        "time",
+        "psutil"
+      ],
+      "lines_of_code": 176
+    },
+    "spotify_service.py": {
+      "file": "spotify_service.py",
+      "classes": [],
+      "functions": [
+        "search_playlist",
+        "search_track",
+        "set_spotify_volume"
+      ],
+      "imports": [
+        "os",
+        "logging",
+        "typing",
+        "re",
+        "dotenv"
+      ],
+      "lines_of_code": 134
+    },
+    "system_controls.py": {
+      "file": "system_controls.py",
+      "classes": [],
+      "functions": [
+        "get_open_windows",
+        "focus_window",
+        "snap_window",
+        "get_system_telemetry",
+        "get_current_brightness",
+        "set_brightness"
+      ],
+      "imports": [
+        "logging",
+        "ctypes",
+        "typing",
+        "subprocess",
+        "psutil"
+      ],
+      "lines_of_code": 321
+    },
+    "system_service.py": {
+      "file": "system_service.py",
+      "classes": [],
+      "functions": [
+        "focus_window_by_keywords",
+        "open_app",
+        "take_screenshot",
+        "empty_recycle_bin",
+        "lock_pc",
+        "minimize_all_windows",
+        "close_app",
+        "open_website",
+        "get_ip_address",
+        "add_note",
+        "get_all_notes",
+        "list_notes",
+        "get_system_info",
+        "read_file"
+      ],
+      "imports": [
+        "backend.app_finder",
+        "os",
+        "logging",
+        "pathlib",
+        "socket",
+        "json",
+        "subprocess",
+        "threading",
+        "time",
+        "psutil",
+        "datetime"
+      ],
+      "lines_of_code": 311
+    },
+    "system_volume.py": {
+      "file": "system_volume.py",
+      "classes": [],
+      "functions": [
+        "_get_endpoint",
+        "get_current_system_volume",
+        "change_system_volume"
+      ],
+      "imports": [
+        "typing",
+        "logging"
+      ],
+      "lines_of_code": 70
+    },
+    "terminal_service.py": {
+      "file": "terminal_service.py",
+      "classes": [],
+      "functions": [
+        "execute_terminal_command"
+      ],
+      "imports": [
+        "logging",
+        "subprocess",
+        "shlex"
+      ],
+      "lines_of_code": 44
+    },
+    "tools.py": {
+      "file": "tools.py",
+      "classes": [],
+      "functions": [
+        "dispatch_tool"
+      ],
+      "imports": [
+        "backend.system_volume",
+        "backend.protocol_service",
+        "backend.reminder_service",
+        "backend.audio_memo",
+        "backend.hardware_service",
+        "backend.vision_service",
+        "backend.snippet_service",
+        "backend.spider_sense",
+        "backend.leetcode_service",
+        "backend.vscode_bridge",
+        "backend.git_service",
+        "backend.web_controller",
+        "backend.search_service",
+        "backend.spotify_service",
+        "backend.karen_engine",
+        "backend.routine_engine",
+        "backend.messaging_service",
+        "backend.terminal_service",
+        "backend.rag_service",
+        "backend.system_controls",
+        "pathlib",
+        "backend.clipboard_service",
+        "backend.system_service",
+        "backend.memory_service"
+      ],
+      "lines_of_code": 1020
+    },
+    "tray_service.py": {
+      "file": "tray_service.py",
+      "classes": [
+        "NOTIFYICONDATAW",
+        "SystemTrayService"
+      ],
+      "functions": [
+        "init_tray_service"
+      ],
+      "imports": [
+        "threading",
+        "sys",
+        "logging",
+        "ctypes"
+      ],
+      "lines_of_code": 161
+    },
+    "vision_agent.py": {
+      "file": "vision_agent.py",
+      "classes": [
+        "ToolExecuteRequest"
+      ],
+      "functions": [
+        "get_status",
+        "execute_tool"
+      ],
+      "imports": [
+        "logging",
+        "typing",
+        "pydantic",
+        "fastapi",
+        "backend.vision_service"
+      ],
+      "lines_of_code": 44
+    },
+    "vision_service.py": {
+      "file": "vision_service.py",
+      "classes": [],
+      "functions": [
+        "capture_vision_frame"
+      ],
+      "imports": [
+        "os",
+        "logging",
+        "pathlib",
+        "typing",
+        "time"
+      ],
+      "lines_of_code": 62
+    },
+    "vscode_bridge.py": {
+      "file": "vscode_bridge.py",
+      "classes": [],
+      "functions": [
+        "_find_editor_executable",
+        "get_active_workspace_context",
+        "open_in_vscode",
+        "find_symbol_in_workspace",
+        "write_workspace_code",
+        "build_workspace_ast_graph",
+        "get_workspace_architecture_graph"
+      ],
+      "imports": [
+        "os",
+        "logging",
+        "pathlib",
+        "sys",
+        "typing",
+        "subprocess",
+        "time"
+      ],
+      "lines_of_code": 280
+    },
+    "web_controller.py": {
+      "file": "web_controller.py",
+      "classes": [],
+      "functions": [
+        "_open_url_and_focus",
+        "open_new_tab",
+        "open_google_search",
+        "open_youtube_search",
+        "open_github_repo",
+        "search_stack_overflow",
+        "open_developer_docs",
+        "read_web_page_summary"
+      ],
+      "imports": [
+        "os",
+        "logging",
+        "urllib.parse",
+        "webbrowser",
+        "backend.system_service"
+      ],
+      "lines_of_code": 122
+    },
+    "__init__.py": {
+      "file": "__init__.py",
+      "classes": [],
+      "functions": [],
+      "imports": [],
+      "lines_of_code": 0
+    }
+  },
+  "cached_at": "2026-10-12 19:33:30"
+}

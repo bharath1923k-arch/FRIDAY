@@ -1,7 +1,75 @@
+# =============================================================================
+# FRIDAY AI - GITIGNORE
+# =============================================================================
+
+# Secrets and environment files
 .env
+.env.*
+!.env.example
+spidy_master_key/
+*.pem
+*.key
+
+# Backups and temporary files
+*.bak*
+*.backup*
+*.tmp
+*.swp
+*.pixel_backup
+
+# SQLite database and WAL files
+friday_memory.db*
+*.db
+*.db-shm
+*.db-wal
+history.json
+training_telemetry.json
+
+# Build artifacts, binaries, and caches
+Friday.apk
+*.apk
+*.exe
+*.dll
+*.so
+*.dylib
+dist/
+build/
+bin/
+*.spec
+.cache
+.cache/
+.gemini/
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Large neural model weights & ONNX binaries
+assets/models/
+*.onnx
+*.bin
+*.safetensors
+
+# Test media and recordings
+*.wav
+*.mp3
+*.mp4
+*.aac
+*.ogg
+figma_*.png
+real_screen_success.png
+uploads/
+scratch/
+data/
+assets/biometrics/
+frontend/media/screenshots/
+frontend/media/code_cards/
+frontend/media/carousels/
+frontend/media/test_avatar_*.png
+
+# Virtual environments and dependencies
 .venv/
+venv/
 node_modules/
 .next/
 .DS_Store
