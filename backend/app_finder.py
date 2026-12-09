@@ -38,6 +38,30 @@ APP_ALIASES: Dict[str, str] = {
     "the steam app": "steam",
     "valve steam": "steam",
     
+    # Grand Theft Auto & Gaming Franchises
+    "gta": "grand theft auto v",
+    "gta 5": "grand theft auto v",
+    "gta5": "grand theft auto v",
+    "gta v": "grand theft auto v",
+    "gtav": "grand theft auto v",
+    "gta online": "grand theft auto v",
+    "grand theft auto": "grand theft auto v",
+    "grand theft auto 5": "grand theft auto v",
+    "grand theft auto v": "grand theft auto v",
+    "grand theft auto v enhanced": "grand theft auto v",
+    "grand theft auto file": "grand theft auto v",
+    "grand theft auto game": "grand theft auto v",
+    "gta game": "grand theft auto v",
+    "the gta game": "grand theft auto v",
+    "watch dogs": "watch_dogs 2",
+    "watch dogs 2": "watch_dogs 2",
+    "watchdogs": "watch_dogs 2",
+    "watchdogs 2": "watch_dogs 2",
+    "rockstar": "rockstar games launcher",
+    "rockstar games": "rockstar games launcher",
+    "rockstar launcher": "rockstar games launcher",
+    "rockstar games launcher": "rockstar games launcher",
+    
     # Common system shortcuts & abbreviations
     "calc": "calculator",
     "calci": "calculator",
@@ -129,6 +153,22 @@ APP_ALIASES: Dict[str, str] = {
 # 1. Known Explicit Installation Paths on Windows
 # ---------------------------------------------------------------------------
 KNOWN_APPS: Dict[str, Any] = {
+    "grand theft auto v": [
+        "steam://rungameid/3240220",
+        os.path.expandvars(r"%AppData%\Microsoft\Windows\Start Menu\Programs\Steam\Grand Theft Auto V Enhanced.url"),
+        os.path.expandvars(r"H:\SteamLibrary\steamapps\common\Grand Theft Auto V Enhanced\PlayGTAV.exe"),
+        os.path.expandvars(r"H:\SteamLibrary\steamapps\common\Grand Theft Auto V Enhanced\GTA5_Enhanced.exe"),
+        "steam://run/3240220",
+    ],
+    "watch_dogs 2": [
+        "steam://rungameid/447040",
+        "steam://run/447040",
+    ],
+    "rockstar games launcher": [
+        os.path.expandvars(r"H:\Launcher\LauncherPatcher.exe"),
+        os.path.expandvars(r"%AppData%\Microsoft\Windows\Start Menu\Programs\Rockstar Games\Rockstar Games Launcher.lnk"),
+        r"C:\Program Files\Rockstar Games\Launcher\LauncherPatcher.exe",
+    ],
     "steam": [
         "steam://open/main",
         os.path.expandvars(r"%ProgramFiles(x86)%\Steam\steam.exe"),
@@ -262,10 +302,11 @@ _START_APPS_LOCK = threading.Lock()
 _LAST_START_APPS_TIME: float = 0.0
 
 def refresh_start_apps_cache() -> Dict[str, str]:
-    """Index all installed Windows Store and Desktop applications via PowerShell Get-StartApps."""
+    """Index all installed Windows Store, Desktop applications, shortcuts, and games."""
     global _START_APPS_CACHE, _LAST_START_APPS_TIME
     import json
     import time
+    new_cache: Dict[str, str] = {}
     try:
         ps_cmd = "Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress"
         res = subprocess.run(
@@ -280,15 +321,51 @@ def refresh_start_apps_cache() -> Dict[str, str]:
                 new_cache = {item.get("Name", "").strip(): item.get("AppID", "").strip() for item in raw_data if item.get("Name")}
             elif isinstance(raw_data, dict):
                 new_cache = {raw_data.get("Name", "").strip(): raw_data.get("AppID", "").strip()}
-            else:
-                new_cache = {}
-            with _START_APPS_LOCK:
-                _START_APPS_CACHE = new_cache
-                _LAST_START_APPS_TIME = time.time()
-            log.info(f"Loaded {len(_START_APPS_CACHE)} applications from Windows StartApps catalog.")
-            return _START_APPS_CACHE
     except Exception as e:
         log.warning(f"Error indexing Windows StartApps: {e}")
+
+    # Index Windows Start Menu and Desktop shortcuts (.lnk, .url)
+    shortcut_dirs = [
+        os.path.expandvars(r"%ProgramData%\Microsoft\Windows\Start Menu\Programs"),
+        os.path.expandvars(r"%AppData%\Microsoft\Windows\Start Menu\Programs"),
+        os.path.expandvars(r"%Public%\Desktop"),
+        os.path.expandvars(r"%UserProfile%\Desktop"),
+    ]
+    for s_dir in shortcut_dirs:
+        if os.path.exists(s_dir):
+            try:
+                for root, _, files in os.walk(s_dir):
+                    for f in files:
+                        if f.lower().endswith((".lnk", ".url")):
+                            base_name = os.path.splitext(f)[0].strip()
+                            if base_name and base_name not in new_cache:
+                                new_cache[base_name] = os.path.join(root, f)
+            except Exception:
+                pass
+
+    # Index Steam Library Games
+    steam_libs = [
+        r"H:\SteamLibrary\steamapps\common",
+        r"C:\Program Files (x86)\Steam\steamapps\common",
+        r"D:\SteamLibrary\steamapps\common",
+    ]
+    for slib in steam_libs:
+        if os.path.exists(slib):
+            try:
+                for g_dir in os.listdir(slib):
+                    full_g = os.path.join(slib, g_dir)
+                    if os.path.isdir(full_g) and g_dir not in new_cache:
+                        for f in os.listdir(full_g):
+                            if f.lower().endswith(".exe") and not any(ign in f.lower() for ign in ["unins", "crash", "helper", "patch"]):
+                                new_cache[g_dir] = os.path.join(full_g, f)
+                                break
+            except Exception:
+                pass
+
+    with _START_APPS_LOCK:
+        _START_APPS_CACHE = new_cache
+        _LAST_START_APPS_TIME = time.time()
+    log.info(f"Loaded {len(_START_APPS_CACHE)} applications and games into catalog.")
     return _START_APPS_CACHE
 
 def get_cached_start_apps() -> Dict[str, str]:
@@ -316,7 +393,7 @@ def clean_app_query(raw: str) -> str:
     q = re.sub(r'^(?:can\s+you\s+)?(?:could\s+you\s+)?(?:please\s+)?(?:open|launch|start|run|switch\s+to|bring\s+up|activate)\s+', '', q)
     q = re.sub(r'^(?:the|a|an)\s+', '', q)
     # Strip conversational suffixes
-    q = re.sub(r'\s+(?:app|application|software|program|tool|desktop|window)$', '', q)
+    q = re.sub(r'\s+(?:app|application|software|program|tool|desktop|window|file|files|game|games|exe)$', '', q)
     q = re.sub(r'\s+(?:for\s+me|please|now|fast|today)$', '', q)
     q = re.sub(r'^(?:the|a|an)\s+', '', q)
     return q.strip()
@@ -710,6 +787,164 @@ def focus_window_by_keywords(keywords: List[str]) -> bool:
     except Exception:
         return False
 
+# ---------------------------------------------------------------------------
+# 4.5. Windows KnownFolder & Universal Robust Target Launcher
+# ---------------------------------------------------------------------------
+shell32 = ctypes.windll.shell32
+try:
+    ole32 = ctypes.oledll.ole32
+except Exception:
+    ole32 = None
+
+class GUID(ctypes.Structure):
+    _fields_ = [
+        ('Data1', wintypes.DWORD),
+        ('Data2', wintypes.WORD),
+        ('Data3', wintypes.WORD),
+        ('Data4', ctypes.c_byte * 8)
+    ]
+
+_KNOWN_FOLDER_CACHE: Dict[str, str] = {
+    '{6D809377-6AF0-444B-8957-A3773F02200E}': os.environ.get("ProgramFiles", r"C:\Program Files"),
+    '{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}': os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+    '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}': os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32"),
+    '{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}': os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "SysWOW64"),
+    '{F38BF404-1D43-42F2-9305-67DE0B28FC23}': os.environ.get("SystemRoot", r"C:\Windows"),
+}
+
+def resolve_known_folder_path(raw_path: str) -> str:
+    """Resolve Windows shell KnownFolder GUID prefix (e.g. {6D809377...}\\7-Zip\\7zFM.exe) into a physical absolute path."""
+    if not raw_path or not raw_path.startswith('{') or '}' not in raw_path:
+        return raw_path
+    
+    guid_str = raw_path[:raw_path.index('}') + 1].upper()
+    sub_path = raw_path[raw_path.index('}') + 1:].lstrip('\\/')
+
+    if guid_str in _KNOWN_FOLDER_CACHE:
+        return os.path.join(_KNOWN_FOLDER_CACHE[guid_str], sub_path)
+
+    try:
+        import uuid
+        u = uuid.UUID(guid_str)
+        guid = GUID()
+        guid.Data1, guid.Data2, guid.Data3 = u.time_low, u.time_mid, u.time_hi_version
+        for i in range(8):
+            guid.Data4[i] = u.bytes[8 + i]
+        path_ptr = wintypes.LPWSTR()
+        res = shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(path_ptr))
+        if res == 0 and path_ptr.value:
+            folder = str(path_ptr.value)
+            if ole32:
+                ole32.CoTaskMemFree(path_ptr)
+            _KNOWN_FOLDER_CACHE[guid_str] = folder
+            return os.path.join(folder, sub_path)
+    except Exception:
+        pass
+
+    return raw_path
+
+def launch_target_robustly(app_id_or_path: str, title: str = "") -> Tuple[bool, str]:
+    """Universal robust launcher for protocol URIs, resolved executables, shortcuts, and UWP packages."""
+    target = (app_id_or_path or "").strip()
+    if not target:
+        return False, "Empty launch target."
+
+    display_title = (title or target).strip().title()
+
+    # 1. Protocol URI (steam://, googleplaygames://, http://, https://, ms-*, etc.)
+    if "://" in target:
+        log.info("🎮 [TargetLauncher] Launching protocol URI: %s", target)
+        try:
+            ret = shell32.ShellExecuteW(None, "open", target, None, None, 1)
+            if ret > 32:
+                time.sleep(1.2)
+                focus_window_by_keywords_on_default([title, display_title])
+                return True, f"Successfully launched {display_title}."
+        except Exception as ex_uri:
+            log.warning("ShellExecuteW failed for URI %s: %s", target, ex_uri)
+        try:
+            os.startfile(target)
+            time.sleep(1.0)
+            focus_window_by_keywords_on_default([title, display_title])
+            return True, f"Successfully launched {display_title}."
+        except Exception as os_uri:
+            log.warning("os.startfile failed for URI %s: %s", target, os_uri)
+
+    # 2. KnownFolder GUID resolution ({6D809377...}\path\to\app.exe)
+    resolved_path = resolve_known_folder_path(target)
+    if resolved_path != target:
+        log.info("📁 [TargetLauncher] Resolved KnownFolder GUID path '%s' -> '%s'", target, resolved_path)
+        target = resolved_path
+
+    # 3. Direct executable or shortcut file on disk
+    if os.path.exists(target) or target.lower().endswith((".exe", ".lnk", ".url", ".bat", ".cmd", ".msc")):
+        log.info("💻 [TargetLauncher] Launching file target: %s", target)
+        if target.lower().endswith((".lnk", ".url")):
+            try:
+                ret = shell32.ShellExecuteW(None, "open", target, None, None, 1)
+                if ret > 32:
+                    time.sleep(1.2)
+                    focus_window_by_keywords_on_default([title, display_title])
+                    return True, f"Successfully launched {display_title}."
+            except Exception:
+                pass
+            try:
+                os.startfile(target)
+                time.sleep(1.0)
+                focus_window_by_keywords_on_default([title, display_title])
+                return True, f"Successfully launched {display_title}."
+            except Exception as ex_lnk:
+                log.warning("Shortcut launch failed: %s", ex_lnk)
+
+        # Win32 Executable
+        target_dir = os.path.dirname(target) if os.path.isfile(target) else None
+        ok, pid = launch_win32_process_on_interactive_desktop(f'"{target}"', cwd=target_dir)
+        if ok:
+            time.sleep(1.0)
+            focus_window_by_keywords_on_default([title, display_title])
+            return True, f"Successfully launched {display_title}."
+
+    # 4. True UWP Store Application (contains ! and no .exe)
+    if "!" in target and not target.lower().endswith(".exe"):
+        log.info("📦 [TargetLauncher] Launching UWP Store Application: shell:AppsFolder\\%s", target)
+        try:
+            import comtypes.client
+            shell = comtypes.client.CreateObject("Shell.Application")
+            shell.ShellExecute(f"shell:AppsFolder\\{target}", "", "", "open", 1)
+            time.sleep(1.0)
+            focus_window_by_keywords_on_default([title, display_title])
+            return True, f"Successfully launched {display_title}."
+        except Exception:
+            try:
+                os.startfile(f"shell:AppsFolder\\{target}")
+                time.sleep(1.0)
+                focus_window_by_keywords_on_default([title, display_title])
+                return True, f"Successfully launched {display_title}."
+            except Exception as ex_uwp:
+                log.warning("UWP launch failed: %s", ex_uwp)
+
+    # 5. Fallback: ShellExecute open or shell:AppsFolder
+    try:
+        ret = shell32.ShellExecuteW(None, "open", f"shell:AppsFolder\\{target}", None, None, 1)
+        if ret > 32:
+            time.sleep(1.0)
+            focus_window_by_keywords_on_default([title, display_title])
+            return True, f"Successfully launched {display_title}."
+    except Exception:
+        pass
+
+    try:
+        ret = shell32.ShellExecuteW(None, "open", target, None, None, 1)
+        if ret > 32:
+            time.sleep(1.0)
+            focus_window_by_keywords_on_default([title, display_title])
+            return True, f"Successfully launched {display_title}."
+    except Exception:
+        pass
+
+    return False, f"Could not launch {display_title}."
+
+
 def rescue_if_trapped_on_sandbox_desktop(process_names: List[str]) -> bool:
     """If process is running but has ZERO windows on WinSta0\\Default, terminate the trapped orphan."""
     try:
@@ -799,6 +1034,65 @@ def _automate_steam() -> Tuple[bool, str]:
         pass
 
     return False, "Could not open Steam on this workstation."
+
+def _automate_gtav() -> Tuple[bool, str]:
+    """Dedicated automation handler for Grand Theft Auto V.
+    
+    Guarantees:
+    - If GTA V is already running, restores and brings its window directly to the front.
+    - If not running, launches via verified targets:
+      1. Direct Steam executable: H:\\SteamLibrary\\steamapps\\common\\Grand Theft Auto V Enhanced\\PlayGTAV.exe
+      2. Steam URL shortcut: Grand Theft Auto V Enhanced.url
+      3. Protocol URI: steam://rungameid/3240220
+      4. Rockstar Games Launcher: H:\\Launcher\\LauncherPatcher.exe
+    - Verifies process/window appearance and brings it to front.
+    """
+    import time
+    log.info("🎮 [Dedicated Automator] Executing Grand Theft Auto V launch & focus sequence on WinSta0\\Default")
+
+    # 1. Check if GTA V window is already open on Default desktop
+    for w in get_windows_on_default_desktop():
+        if is_friday_interface_window(w):
+            continue
+        pname = (w.get("pname") or "").lower()
+        title = (w.get("title") or "").lower()
+        if any(sig in pname for sig in ("gta5", "playgtav", "gta5_enhanced")) or "grand theft auto" in title:
+            restore_and_focus_window(w["hwnd"])
+            return True, "Successfully brought Grand Theft Auto V to the front, Sir."
+
+    # 2. Check candidates in priority order
+    gta_candidates = [
+        # Verified Steam Enhanced Exes
+        r"H:\SteamLibrary\steamapps\common\Grand Theft Auto V Enhanced\PlayGTAV.exe",
+        r"H:\SteamLibrary\steamapps\common\Grand Theft Auto V Enhanced\GTA5_Enhanced.exe",
+        # Start Menu URL shortcut
+        os.path.expandvars(r"%AppData%\Microsoft\Windows\Start Menu\Programs\Steam\Grand Theft Auto V Enhanced.url"),
+        # Standard Steam Library Exes
+        os.path.expandvars(r"%ProgramFiles(x86)%\Steam\steamapps\common\Grand Theft Auto V\PlayGTAV.exe"),
+        # Steam Protocol
+        "steam://rungameid/3240220",
+        "steam://run/3240220",
+        # Rockstar Launcher fallback
+        r"H:\Launcher\LauncherPatcher.exe",
+    ]
+
+    for cand in gta_candidates:
+        if cand.startswith("steam://"):
+            ok, _ = launch_target_robustly(cand, "Grand Theft Auto V")
+            if ok:
+                log.info("🎮 GTA V launched via Steam protocol URI (%s)", cand)
+                time.sleep(2.0)
+                focus_window_by_keywords_on_default(["Grand Theft Auto", "GTA5", "PlayGTAV"], ["grcWindow"])
+                return True, "Successfully launched Grand Theft Auto V, Sir."
+        elif os.path.exists(cand):
+            ok, _ = launch_target_robustly(cand, "Grand Theft Auto V")
+            if ok:
+                log.info("🎮 GTA V launched via file (%s)", cand)
+                time.sleep(2.0)
+                focus_window_by_keywords_on_default(["Grand Theft Auto", "GTA5", "PlayGTAV"], ["grcWindow"])
+                return True, "Successfully launched Grand Theft Auto V, Sir."
+
+    return False, "Could not launch Grand Theft Auto V. Please verify the game files in Steam."
 
 def _automate_file_explorer() -> Tuple[bool, str]:
     """Dedicated single-instance automation handler for Windows File Explorer.
@@ -1198,6 +1492,14 @@ def _automate_youtube() -> Tuple[bool, str]:
         return True, "Successfully opened YouTube."
 
 DEDICATED_APP_AUTOMATORS = {
+    "grand theft auto v": _automate_gtav,
+    "grand theft auto": _automate_gtav,
+    "grand theft auto 5": _automate_gtav,
+    "grand theft auto v enhanced": _automate_gtav,
+    "gta": _automate_gtav,
+    "gta 5": _automate_gtav,
+    "gta v": _automate_gtav,
+    "gtav": _automate_gtav,
     "steam": _automate_steam,
     "discord": _automate_discord,
     "whatsapp": _automate_whatsapp,
@@ -1273,6 +1575,11 @@ def analyze_all_installed_apps() -> Dict[str, Any]:
     return summary
 
 APP_PROCESS_MAP: Dict[str, List[str]] = {
+    "grand theft auto v": ["gta5_enhanced.exe", "gta5.exe", "playgtav.exe", "launcherpatcher.exe"],
+    "grand theft auto": ["gta5_enhanced.exe", "gta5.exe", "playgtav.exe"],
+    "gta 5": ["gta5_enhanced.exe", "gta5.exe", "playgtav.exe"],
+    "gta": ["gta5_enhanced.exe", "gta5.exe", "playgtav.exe"],
+    "watch_dogs 2": ["watchdogs2.exe"],
     "microsoft edge": ["msedge.exe"],
     "edge": ["msedge.exe"],
     "msedge": ["msedge.exe"],
@@ -1494,45 +1801,23 @@ def launch_application(app_name: str) -> Tuple[bool, str]:
                             focus_window_by_keywords_on_default([dict_key, target, cleaned])
                             return _record_and_return(True, f"Successfully launched {dict_key.title()}.")
 
-        # 3. Search Windows StartApps Catalog (Covers all 250+ installed Store & Desktop apps)
+        # 3. Search Windows StartApps & Shortcuts Catalog (Covers all 250+ installed Store & Desktop apps)
         start_apps = get_cached_start_apps()
         if start_apps:
             # A. Exact name match (case-insensitive)
             for app_title, app_id in start_apps.items():
                 if target == app_title.lower() or cleaned == app_title.lower():
-                    try:
-                        import comtypes.client
-                        shell = comtypes.client.CreateObject("Shell.Application")
-                        shell.ShellExecute(f"shell:AppsFolder\\{app_id}", "", "", "open", 1)
-                        time.sleep(1.0)
-                        focus_window_by_keywords_on_default([app_title, target, cleaned])
-                        return _record_and_return(True, f"Successfully launched {app_title}.")
-                    except Exception as ex:
-                        try:
-                            os.startfile(f"shell:AppsFolder\\{app_id}")
-                            focus_window_by_keywords_on_default([app_title, target, cleaned])
-                            return _record_and_return(True, f"Successfully launched {app_title}.")
-                        except Exception:
-                            log.warning(f"Error starting {app_title} from StartApps: {ex}")
+                    ok, msg = launch_target_robustly(app_id, app_title)
+                    if ok:
+                        return _record_and_return(True, msg)
 
             # B. Substring name match
             for app_title, app_id in start_apps.items():
                 title_lower = app_title.lower()
                 if target in title_lower or cleaned in title_lower:
-                    try:
-                        import comtypes.client
-                        shell = comtypes.client.CreateObject("Shell.Application")
-                        shell.ShellExecute(f"shell:AppsFolder\\{app_id}", "", "", "open", 1)
-                        time.sleep(1.0)
-                        focus_window_by_keywords_on_default([app_title, target, cleaned])
-                        return _record_and_return(True, f"Successfully launched {app_title}.")
-                    except Exception as ex:
-                        try:
-                            os.startfile(f"shell:AppsFolder\\{app_id}")
-                            focus_window_by_keywords_on_default([app_title, target, cleaned])
-                            return _record_and_return(True, f"Successfully launched {app_title}.")
-                        except Exception:
-                            log.warning(f"Error starting substring match {app_title}: {ex}")
+                    ok, msg = launch_target_robustly(app_id, app_title)
+                    if ok:
+                        return _record_and_return(True, msg)
 
             # C. Fuzzy Levenshtein match across catalog
             all_titles = list(start_apps.keys())
@@ -1544,20 +1829,9 @@ def launch_application(app_name: str) -> Tuple[bool, str]:
                 matched_lower = fuzzy_matches[0]
                 for app_title, app_id in start_apps.items():
                     if app_title.lower() == matched_lower:
-                        try:
-                            import comtypes.client
-                            shell = comtypes.client.CreateObject("Shell.Application")
-                            shell.ShellExecute(f"shell:AppsFolder\\{app_id}", "", "", "open", 1)
-                            time.sleep(1.0)
-                            focus_window_by_keywords_on_default([app_title, target, cleaned])
-                            return _record_and_return(True, f"Successfully launched {app_title}.")
-                        except Exception as ex:
-                            try:
-                                os.startfile(f"shell:AppsFolder\\{app_id}")
-                                focus_window_by_keywords_on_default([app_title, target, cleaned])
-                                return _record_and_return(True, f"Successfully launched {app_title}.")
-                            except Exception:
-                                log.warning(f"Error starting fuzzy match {app_title}: {ex}")
+                        ok, msg = launch_target_robustly(app_id, app_title)
+                        if ok:
+                            return _record_and_return(True, msg)
 
         # 4. Search Windows Registry App Paths
         for query_name in (target, cleaned):

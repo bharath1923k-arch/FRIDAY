@@ -16,12 +16,12 @@ def test_agents_directory_structure():
     assert res["success"] is True
     agents = res["agents"]
     assert isinstance(agents, list)
-    assert len(agents) == 11
+    assert len(agents) >= 12
     agent_names = {a["key"] for a in agents}
     expected = {
         "automation", "vision", "memory", "sentinel", "code",
         "github", "linkedin", "healing", "knowledge",
-        "orchestrator", "vault"
+        "orchestrator", "vault", "mail"
     }
     assert expected.issubset(agent_names)
 
@@ -31,8 +31,8 @@ def test_api_agents_directory_endpoint():
     data = response.json()
     assert data["success"] is True
     assert "agents" in data
-    assert len(data["agents"]) == 11
-    assert data["total_agents"] == 11
+    assert len(data["agents"]) >= 12
+    assert data["total_agents"] >= 12
 
 def test_api_agents_delegate_endpoint():
     response = client.post("/api/agents/delegate", json={
@@ -51,7 +51,7 @@ def test_tool_dispatch_subagent_telemetry():
     assert result["result"] == "ok"
     assert result["success"] is True
     assert "agents" in result
-    assert result["total_agents"] == 11
+    assert result["total_agents"] >= 12
     assert ui_cmd["action"] == "open_agents_hub"
 
 def test_tool_dispatch_delegate_subagent():

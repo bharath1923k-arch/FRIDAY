@@ -1,0 +1,10 @@
+# Friday unresolved release blockers
+
+1. **High ? release provenance.** The current branch points at the original baseline with broad, partly pre-existing working-tree changes. Freeze and review the deployable commit and compare it with the verified snapshot. The smoke run does not certify all untracked files.
+2. **High for remote release ? ingress and access control.** Gateway currently binds on all interfaces. Orchestrator and Ollama were observed on loopback only. Windows firewall profiles were enabled, but effective port rules, upstream proxy and remote routes remain unverified. Source review shows workflow execution and event publish routes lack the IPC dependency used on neighboring control routes. Review authorized callers and harden and verify the policy before remote release. No external exposure is claimed.
+3. **High ? startup and recovery.** Complete launcher/agent startup with actual lifecycle hooks, runtime resource ownership, and rollback restoration have not been rehearsed. Staging used isolated ASGI workers without native lifecycle hooks. Database backup restoration and Android release compatibility remain open.
+4. **Coverage limitations.** Live Gemini, physical voice timing and stop, active idle expiry, long-running native provider reads, and live two-user local fallback remain unverified. No complete original-suite certification. Staged non-production work may continue while these items are resolved.
+
+## Phase 11B update
+
+Both orchestrator mutation routes now use the existing agent IPC policy in source. Local trusted callers and valid IPC callers retain access. There is no tenant ownership model on these cluster-internal routes. Windows effective profiles default to block, but reading active port rules was denied. Proxy and router configuration remain unverified. Full native lifecycle and whole-release restore are still incomplete. Keep release blocked until the dependency-closed revision is reviewed, the ingress boundary is independently verified, and the full staging/restore rehearsal passes.

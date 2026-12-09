@@ -40,6 +40,8 @@ AGENTS = [
     {"name": "Knowledge Gaining Agent", "port": 8009, "module": "backend.knowledge_agent:app"},
     {"name": "Master Orchestrator Agent", "port": 8010, "module": "backend.orchestrator_agent:app"},
     {"name": "Vault & File Intelligence Agent", "port": 8011, "module": "backend.vault_agent:app"},
+    {"name": "Mail Monitoring Agent", "port": 8012, "module": "backend.mail_agent:app"},
+    {"name": "Career Hunter Agent", "port": 8013, "module": "backend.career_agent:app"},
     {"name": "Voice Gateway", "port": 8000, "module": "backend.raw_server:app"},
 ]
 
@@ -63,33 +65,38 @@ def start_agent(agent):
         print(f"ℹ️ Port {agent['port']} is already bound/active for {agent['name']}. Skipping duplicate spawn.")
         return None
 
+    host_to_use = "0.0.0.0" if agent["port"] == 8000 else "127.0.0.1"
     cmd = [
         PYTHON_EXE, "-m", "uvicorn",
         agent["module"],
-        "--host", "127.0.0.1",
+        "--host", host_to_use,
         "--port", str(agent["port"]),
         "--log-level", "info"
     ]
     env = dict(os.environ)
     env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     print(f"🚀 Launching {agent['name']} on http://127.0.0.1:{agent['port']}...")
-    proc = subprocess.Popen(cmd, cwd=str(PROJECT_ROOT), env=env)
-    return proc
+    try:
+        return subprocess.Popen(cmd, cwd=str(PROJECT_ROOT), env=env)
+    except OSError as error:
+        print(f"Unable to start {agent['name']}: {error}")
+        return None
 
 def shutdown(signum=None, frame=None):
     print("\n🛑 Shutting down Friday Multi-Agent Cluster...")
     if enable_remote_tunnel:
         stop_tunnel()
     for proc, agent in processes:
-        try:
-            print(f"  Stopping {agent['name']} (PID {proc.pid})...")
-            proc.terminate()
-            proc.wait(timeout=3)
-        except Exception:
+        if proc is not None:
             try:
-                proc.kill()
+                print(f"  Stopping {agent['name']} (PID {proc.pid})...")
+                proc.terminate()
+                proc.wait(timeout=2)
             except Exception:
-                pass
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
     print("✨ All agents safely terminated.")
     sys.exit(0)
 
@@ -107,11 +114,17 @@ def main():
     for agent in AGENTS:
         proc = start_agent(agent)
         processes.append((proc, agent))
-        time.sleep(0.5)  # staggered startup to prevent port collisions
+        time.sleep(0.35)  # staggered startup to prevent port collisions
 
-    print("\n✅ All Friday Microservice Agents are active!")
+    print("\n✅ Friday service startup attempted.")
     print("  👉 Open http://127.0.0.1:8000 in your browser to interact with Friday.\n")
 
+    if enable_remote_tunnel and not any(
+        agent["port"] == 8000 and proc is not None and proc.poll() is None
+        for proc, agent in processes
+    ):
+        print("Remote tunnel skipped because this launcher did not start the voice gateway.")
+        enable_remote_tunnel = False
     if enable_remote_tunnel:
         print("🌐 Initializing Cloudflare Remote Mobile Tunnel...")
         start_tunnel(8000)

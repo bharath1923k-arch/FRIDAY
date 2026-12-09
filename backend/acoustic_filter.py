@@ -119,23 +119,7 @@ class AcousticFilter:
         # Zero-Crossing Rate validation
         zcr = float(np.mean(np.abs(np.diff(np.sign(s)))) / 2.0)
 
-        # 4. Table tap confirmation: sharp impulse with no vocal harmonic periodicity
-        if (is_tap or crest_factor > 6.5) and max_pitch_corr < 0.28:
-            self.suppressed_taps_count += 1
-            return {
-                "is_voice": False,
-                "is_transient": True,
-                "is_table_tap": True,
-                "classification": "TABLE_TAP_OR_MECHANICAL_CLICK",
-                "reason": f"Impulsive percussive transient (Crest: {crest_factor:.2f}, Pitch Corr: {max_pitch_corr:.2f} < 0.28)",
-                "rms": rms,
-                "crest_factor": crest_factor,
-                "pitch_autocorr": max_pitch_corr,
-                "pitch_hz": 0.0,
-                "zcr": zcr
-            }
-
-        # 5. Explosive Acoustic Transients (Diwali firecrackers, claps, slams)
+        # 4. Explosive Acoustic Transients (Diwali firecrackers, claps, slams)
         if crest_factor > 8.5:
             self.suppressed_transients_count += 1
             return {
@@ -144,6 +128,22 @@ class AcousticFilter:
                 "is_table_tap": False,
                 "classification": "ACOUSTIC_TRANSIENT_IMPULSE",
                 "reason": f"Extreme crest factor ({crest_factor:.2f} > 8.5) characteristic of explosion/clap",
+                "rms": rms,
+                "crest_factor": crest_factor,
+                "pitch_autocorr": max_pitch_corr,
+                "pitch_hz": 0.0,
+                "zcr": zcr
+            }
+
+        # 5. Table tap confirmation: sharp impulse with no vocal harmonic periodicity
+        if (is_tap or crest_factor > 6.5) and max_pitch_corr < 0.28:
+            self.suppressed_taps_count += 1
+            return {
+                "is_voice": False,
+                "is_transient": True,
+                "is_table_tap": True,
+                "classification": "TABLE_TAP_OR_MECHANICAL_CLICK",
+                "reason": f"Impulsive percussive transient (Crest: {crest_factor:.2f}, Pitch Corr: {max_pitch_corr:.2f} < 0.28)",
                 "rms": rms,
                 "crest_factor": crest_factor,
                 "pitch_autocorr": max_pitch_corr,

@@ -13,9 +13,14 @@ spidy_master_key/
 # Backups and temporary files
 *.bak*
 *.backup*
+*.v3_backup
 *.tmp
 *.swp
 *.pixel_backup
+*.log
+.tunnel_state.json
+pasted_frontend.html
+Launch_Spidy_Master_Key.*
 
 # SQLite database and WAL files
 friday_memory.db*
@@ -24,10 +29,12 @@ friday_memory.db*
 *.db-wal
 history.json
 training_telemetry.json
+backend/rag_store.json
 
-# Build artifacts, binaries, and caches
+# Build artifacts, binaries, archives, and caches
 Friday.apk
 *.apk
+*.zip
 *.exe
 *.dll
 *.so
@@ -43,6 +50,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+
+# Test & QA runtime evidence/fixtures
+Friday_QA_Test/
+qa/live_screen_evidence/
 
 # Large neural model weights & ONNX binaries
 assets/models/

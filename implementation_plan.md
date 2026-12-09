@@ -1,102 +1,89 @@
-# Implementation Plan - Deep System Typing Anywhere with Mandatory User Concern (Consent Gate)
+# Implementation Plan - OS Cursoring, In-Depth Clicking, Scrolling & Windows Search Automation
 
-Friday currently possesses live screen vision streaming, audio conversation, window controls, and terminal execution, but lacks a generalized vision-grounded OS typing automation that can target any application, text box, or screen coordinate. Per the user's explicit mandate:
-> *"give the deep system access to type anywhere but with my concern only so accordingly to that implement it"*
+The user requested:
+> *"Can you add the typing automation and the cursoring automation? I need to scroll down like that. And in-depth clicking option also, I need in-depth clicking option. That means when I ask to move to the specific movie folder or something in the app, that will automatically click and move to that part like that. Also, when I say something like open search like that in the Windows or something, it should be open. I need this automation. How can we implement it?"*
 
-This feature introduces **deep system-level OS typing access** while enforcing a **strict, non-bypassable User Concern & Confirmation Gate** so Friday *never* types into the user's system without explicit authorization.
-
----
-
-## User Review Required
-
-> [!IMPORTANT]
-> **Strict User Concern & Consent Guarantee**: 
-> Typing anywhere in the OS is treated as a high-privilege action. Every typing request must first be staged, validated against destructive commands, and presented to the user (via voice preview and interactive UI authorization banner) with a 60-second time-to-live (TTL). Keystrokes are physically dispatched **only** after explicit confirmation.
+This plan outlines the architecture, implementation, and verification for full OS GUI automation in Friday.
 
 ---
 
-## Proposed Architecture & Workflow
+## 🏛️ Architecture Overview
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Bharath (User)
-    participant Friday as Friday / Gemini Live
-    participant Service as SystemInputService (backend)
-    participant Vision as Vision Grounding (Gemini/PyAutoGUI)
-    participant OS as Windows OS (PyAutoGUI / Win32)
-
-    User->>Friday: "Type my email in the login box" or "Type this in Notepad"
-    Friday->>Service: type_anywhere_with_confirmation(text, target, user_confirmed=False)
-    opt Target via Vision Mode
-        Service->>Vision: Locate target coordinates on screen
-        Vision-->>Service: Return (x, y) coordinates
-    end
-    Service->>Service: Validate safety + Generate action_id (TTL: 60s)
-    Service-->>Friday: PENDING_USER_CONFIRMATION (action_id, target, preview)
-    Friday->>User: "I'm ready to type '[preview]' into [target]. Should I proceed?"
-    alt User Confirms ("Yes, proceed" or clicks HUD Authorize)
-        User->>Friday: "Yes, go ahead"
-        Friday->>Service: confirm_system_typing(action_id)
-        Service->>OS: Focus window -> Click target coords -> Type text -> Press key
-        OS-->>Service: Success
-        Service-->>Friday: TYPING_COMPLETED (audit logged)
-        Friday->>User: "Done bro! Successfully typed into [target]."
-    else User Rejects ("Cancel" or "No")
-        User->>Friday: "No, cancel"
-        Friday->>Service: cancel_system_typing(action_id)
-        Service-->>Friday: ACTION_CANCELLED
-        Friday->>User: "Cancelled. I won't type anything."
-    end
+```
+                        User Spoken Command / Text Query
+                                      │
+            ┌─────────────────────────┴─────────────────────────┐
+            ▼                                                   ▼
+   [Fast Command Lexer]                                [Gemini Live / Tool Call]
+   (0ms instant dispatch:                               (Full-Duplex Reasoner)
+    "scroll down", "open search")                               │
+            │                                                   │
+            └─────────────────────────┬─────────────────────────┘
+                                      ▼
+                        [backend/tools.py Dispatcher]
+                                      │
+                                      ▼
+                   [backend/system_input_service.py]
+          ┌───────────────────────────┼───────────────────────────┐
+          ▼                           ▼                           ▼
+[Vision Grounding]            [OS Cursor & Click]         [System Windows & Shell]
+• Capture screen frame        • move_cursor(x, y)         • open_windows_search(query)
+• Gemini Multimodal detect    • click_target(single/      • open_or_focus_folder(name)
+  normalized [x, y] coords      double/right)             • scroll_screen(up/down)
+• Translate to pixel coords   • type_anywhere             • pyautogui / Win32 Shell
 ```
 
 ---
 
-## Proposed Changes
+## 🛠️ Modules to Implement & Update
 
-### 1. New Module: `backend/system_input_service.py`
-- Implements `SystemInputService` singleton with thread-safe staging:
-  - `stage_typing_action`: Validates text safety using `security_config.py`, detects or resolves screen coordinates via vision grounding or window focus, generates a cryptographically secure `action_id`, and stores it with a 60s TTL.
-  - `execute_typing_action`: Validates user consent, focuses the target window (if specified), moves/clicks cursor at coordinates (if targeted), and executes typing:
-    - Human-like typing (`pyautogui.typewrite`) for short text.
-    - Clipboard injection (`pyperclip.copy` + `ctrl+v`) for multiline code, special symbols, or non-ASCII characters to preserve fidelity.
-    - Optional post-typing key dispatch (e.g. `'enter'`, `'tab'`).
-  - `locate_target_via_vision`: Uses full desktop screenshots (`backend/vision_service.py`) and Gemini multimodal grounding to locate UI elements (e.g. "search bar", "address bar", "editor") into normalized coordinates scaled to screen resolution.
-  - Audit Logging: Writes each confirmed action to `backend/data/typing_audit.log`.
+### 1. `backend/system_input_service.py`
+Add comprehensive OS automation methods:
+1. **API Key Fix**: Update `locate_target_via_vision()` to use `os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")` so Gemini 2.5 Flash vision grounding works seamlessly.
+2. **`move_cursor(target_description=None, x=None, y=None, smooth=True)`**:
+   - Moves mouse cursor smoothly (`pyautogui.moveTo(x, y, duration=0.25)`).
+   - If `target_description` is provided, locates it on screen via Vision Mode grounding first.
+3. **`click_target(target_description=None, click_type='single', x=None, y=None, target_app=None, smooth=True)`**:
+   - Supports `single`, `double`, and `right` clicks (`pyautogui.click`, `pyautogui.doubleClick`, `pyautogui.rightClick`).
+   - If `target_app` is specified, focuses the app window first.
+   - If `target_description` is given (e.g. *"movies folder"*, *"submit button"*, *"play icon"*), visually grounds the item on screen and clicks/double-clicks it to enter/open.
+4. **`scroll_screen(direction='down', amount=5, x=None, y=None)`**:
+   - Smoothly scrolls up/down/left/right (`pyautogui.scroll()`).
+   - Can optionally hover over a target window or coordinate before scrolling.
+5. **`open_windows_search(query=None, press_enter=False)`**:
+   - Triggers native Windows Search (`Win + S`).
+   - If `query` is provided, types the search query into the search bar.
+   - If `press_enter=True`, launches the best matching application or file.
+6. **`open_or_focus_folder(folder_name_or_path: str)`**:
+   - Resolves folder names like *"movies"*, *"videos"*, *"downloads"*, *"documents"* or custom paths, opens in Windows Explorer, and focuses it.
 
-### 2. Tools Integration: `backend/tools.py`
-- Add 3 new tool definitions:
-  - `type_anywhere_with_confirmation`: Main tool called by Friday when asked to type anywhere. Supports `text`, `target_app`, `target_description`, `x`, `y`, `press_key_after`, `typing_speed`, and `user_confirmed`.
-  - `confirm_system_typing`: Confirmation tool called when the user says "confirm", "proceed", "yes", or gives an action ID.
-  - `cancel_system_typing`: Discards pending staged action when user declines.
-- Wire handlers into `dispatch_tool()`.
+### 2. `backend/tools.py`
+Expose the new tools to Friday's LLM tool registry:
+- `move_cursor`: Move cursor to coordinate or visual element.
+- `click_target`: Perform single, double, or right click on visual targets or coordinates.
+- `scroll_screen`: Scroll up or down by a given amount.
+- `open_windows_search`: Open Windows search and optionally query.
+- `open_or_focus_folder`: Open or navigate to specific folders (e.g. Movies, Downloads).
 
-### 3. Server Endpoints & WebSocket Integration: `backend/raw_server.py`
-- Add REST endpoints:
-  - `POST /api/automation/typing/confirm`: 1-click confirmation endpoint for frontend HUD.
-  - `POST /api/automation/typing/cancel`: 1-click decline endpoint.
-  - `GET /api/automation/typing/pending`: Inspect active staged typing actions.
-- Broadcast `typing_confirmation_request` WebSocket events to notify the frontend HUD whenever an action is staged.
+### 3. `backend/fast_command_lexer.py`
+Add 0ms instant regex patterns for common voice requests:
+- *"scroll down"*, *"scroll up"*, *"page down"*, *"page up"*
+- *"open search"*, *"open windows search"*, *"search in windows for [app]"*
 
-### 4. Persona Directive: `backend/persona.py`
-- Add explicit capability instructions explaining:
-  - Friday can type anywhere in the OS (via Vision Mode, active window focus, or cursor location).
-  - Friday **MUST ALWAYS** ask the user for confirmation first before executing typing, honoring the user's explicit concern and safety mandate.
+### 4. `backend/persona.py`
+Update Friday's instructions with the new cursoring, clicking, scrolling, and Windows search capabilities.
 
 ---
 
-## Verification Plan
+## 🧪 Verification Plan
 
-### Automated Unit & Integration Tests
-Create `tests/test_system_input_service.py`:
-1. **Safety Gating & Staging**: Verify that calling `stage_typing_action` returns `PENDING_USER_CONFIRMATION` without triggering any OS keystrokes.
-2. **TTL Expiration**: Verify that staged actions expire after the timeout and cannot be executed without re-authorization.
-3. **Destructive Command Blocking**: Verify that attempts to type destructive shell commands (e.g. `rmdir /s /q`, `format`) are blocked by security checks unless specifically authorized.
-4. **Execution on Confirmation**: Verify that confirming a valid `action_id` triggers the execution pipeline and records an audit log.
-5. **Rejection / Cancellation**: Verify that cancelling an `action_id` immediately clears the staged state.
-6. **Tool Dispatch**: Verify that `backend/tools.py` dispatches `type_anywhere_with_confirmation`, `confirm_system_typing`, and `cancel_system_typing` properly.
-
-Run verification:
-```powershell
-.venv\Scripts\pytest tests/test_system_input_service.py -v
-```
+1. **Automated Unit & Integration Tests**:
+   - Extend `tests/test_system_input_service.py` to cover:
+     - `test_move_cursor_coordinates_and_vision`
+     - `test_click_target_single_double_right`
+     - `test_scroll_screen_up_and_down`
+     - `test_open_windows_search_and_query`
+     - `test_open_or_focus_folder`
+     - `test_tool_dispatch_cursoring_and_scrolling`
+2. **Execute Pytest**:
+   - Run `pytest tests/test_system_input_service.py -v` until all tests pass with exit code 0.

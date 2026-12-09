@@ -82,25 +82,83 @@ class LocalSTTEngine:
             log.error("Transcription error on file %s: %s", path, e)
             return {"success": False, "error": str(e)}
 
-    def transcribe_bytes(self, audio_bytes: bytes, suffix: str = ".wav") -> Dict[str, Any]:
-        """Transcribe raw audio bytes by staging a temporary audio file."""
+    def transcribe_bytes(self, audio_bytes: bytes, suffix: str = ".wav", sample_rate: int = 16000) -> Dict[str, Any]:
+        """Transcribe audio bytes (raw PCM16 or WAV container) in-memory with sub-second latency."""
         if not audio_bytes:
             return {"success": False, "error": "Empty audio buffer"}
 
-        try:
-            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tf:
-                tf.write(audio_bytes)
-                temp_path = tf.name
+        if not self._initialized and not self.initialize():
+            return {"success": False, "error": "STT Engine not initialized"}
 
-            try:
-                res = self.transcribe_file(temp_path)
-                return res
-            finally:
+        try:
+            import numpy as np
+            t0 = time.time()
+
+            # If input is a standard RIFF/WAVE file with header
+            if audio_bytes.startswith(b"RIFF") and len(audio_bytes) > 44:
+                import io, wave
                 try:
-                    os.unlink(temp_path)
+                    with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+                        channels = wf.getnchannels()
+                        sampwidth = wf.getsampwidth()
+                        framerate = wf.getframerate()
+                        frames = wf.readframes(wf.getnframes())
+
+                        if sampwidth == 2:
+                            audio_np = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+                        elif sampwidth == 4:
+                            audio_np = np.frombuffer(frames, dtype=np.int32).astype(np.float32) / 2147483648.0
+                        else:
+                            audio_np = np.frombuffer(frames, dtype=np.uint8).astype(np.float32) / 128.0 - 1.0
+
+                        if channels > 1:
+                            audio_np = audio_np.reshape(-1, channels).mean(axis=1)
+
+                        if framerate != 16000:
+                            from scipy.signal import resample_poly
+                            from math import gcd
+                            g = gcd(framerate, 16000)
+                            audio_np = resample_poly(audio_np, 16000 // g, framerate // g)
                 except Exception:
-                    pass
+                    # Fallback to file staging if wave module can't parse
+                    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
+                        tf.write(audio_bytes)
+                        temp_path = tf.name
+                    try:
+                        return self.transcribe_file(temp_path)
+                    finally:
+                        try:
+                            os.unlink(temp_path)
+                        except Exception:
+                            pass
+            else:
+                # Raw PCM16 Mono 16kHz from browser AudioWorklet
+                audio_np = np.frombuffer(audio_bytes, dtype=np.int16).astype(np.float32) / 32768.0
+
+            if len(audio_np) == 0:
+                return {"success": False, "error": "Decoded audio buffer is empty"}
+
+            segments, info = self._model.transcribe(
+                audio_np,
+                beam_size=1,
+                best_of=1,
+                temperature=0.0,
+                condition_on_previous_text=False
+            )
+            text_parts = [seg.text.strip() for seg in segments]
+            full_text = " ".join(text_parts).strip()
+            elapsed = time.time() - t0
+
+            return {
+                "success": True,
+                "text": full_text,
+                "language": getattr(info, "language", "en"),
+                "duration": round(len(audio_np) / 16000.0, 2),
+                "latency_sec": round(elapsed, 3),
+                "model": f"faster-whisper-{MODEL_SIZE}"
+            }
         except Exception as e:
+            log.error("Transcription error on audio bytes: %s", e, exc_info=True)
             return {"success": False, "error": str(e)}
 
 

@@ -62,6 +62,7 @@ FRIDAY_MICROSERVICES = [
     {"name": "Knowledge Gaining Agent", "port": 8009, "module": "backend.knowledge_agent:app"},
     {"name": "Master Orchestrator Agent", "port": 8010, "module": "backend.orchestrator_agent:app"},
     {"name": "Vault and File Intelligence Agent", "port": 8011, "module": "backend.vault_agent:app"},
+    {"name": "Mail Monitoring Agent", "port": 8012, "module": "backend.mail_agent:app"},
 ]
 
 # Fast Pre-compiled RCA regex patterns

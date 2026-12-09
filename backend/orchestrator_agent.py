@@ -22,7 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.orchestrator_service import orchestrator_service, DEFAULT_CLUSTER_AGENTS
-from backend.security_config import ALLOWED_ORIGIN_REGEX, require_agent_ipc_auth
+from backend.security_config import ALLOWED_ORIGIN_REGEX, is_authorized_ipc_or_local, require_agent_ipc_auth
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("orchestrator-agent")
@@ -125,7 +125,7 @@ async def trigger_auto_heal():
 
 
 # Inter-Agent Event Bus Endpoints
-@app.post("/api/cluster/events/publish")
+@app.post("/api/cluster/events/publish", dependencies=[Depends(require_agent_ipc_auth)])
 async def publish_event_endpoint(req: PublishEventRequest):
     """Publish an event across the cluster-wide message bus."""
     event_id = orchestrator_service.publish_event(
@@ -144,7 +144,7 @@ async def get_cluster_events(limit: int = 50, topic: Optional[str] = None):
 
 
 # Multi-Agent Workflow Engine Endpoints
-@app.post("/api/cluster/workflow/execute")
+@app.post("/api/cluster/workflow/execute", dependencies=[Depends(require_agent_ipc_auth)])
 async def execute_workflow_endpoint(req: ExecuteWorkflowRequest):
     """Execute an autonomous cross-agent workflow."""
     res = orchestrator_service.execute_workflow(req.workflow_name, req.parameters)
@@ -171,6 +171,9 @@ async def list_workflows_endpoint(limit: int = 20):
 @app.websocket("/api/cluster/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Streaming WebSocket connection for live telemetry dashboards."""
+    if not is_authorized_ipc_or_local(websocket):
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
     active_ws_clients.append(websocket)
     log.info("Client connected to Orchestrator telemetry WebSocket.")
@@ -184,10 +187,8 @@ async def telemetry_websocket(websocket: WebSocket):
             }))
             await asyncio.sleep(3.0)
     except WebSocketDisconnect:
-        if websocket in active_ws_clients:
-            active_ws_clients.remove(websocket)
         log.info("Client disconnected from Orchestrator telemetry WebSocket.")
-    except Exception as e:
-        if websocket in active_ws_clients:
-            active_ws_clients.remove(websocket)
-        log.warning(f"WebSocket error: {e}")
+    except Exception:
+        log.warning("Orchestrator telemetry WebSocket ended with an error.")
+    finally:
+        active_ws_clients.remove(websocket)

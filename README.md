@@ -1,6 +1,6 @@
 # FRIDAY AI — Autonomous Multimodal Voice Assistant & Spider-Suit OS
 
-[![License: Private](https://img.shields.io/badge/License-Private-red.svg)](LICENSE)
+[![License: Public](https://img.shields.io/badge/Visibility-Public-brightgreen.svg)](https://github.com/bharath1923k-arch/FRIDAY)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)](https://python.org)
 [![Gemini Live API](https://img.shields.io/badge/Gemini_Live-Sub--100ms_Audio-00E5FF?logo=google)](https://aistudio.google.com)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
@@ -87,7 +87,7 @@ Before starting, ensure you have the following installed:
 
 ### Step 2: Clone the Repository
 
-Clone your private FRIDAY repository from GitHub:
+Clone the FRIDAY repository from GitHub:
 
 ```bash
 git clone https://github.com/bharath1923k-arch/FRIDAY.git
@@ -262,8 +262,8 @@ If an old process is still holding a port (e.g., 8000 or 8007):
 
 ## 🔒 Security & Privacy Notice
 
-- This is a **private repository**.
-- All secrets, API keys, session tokens, and `.env` files are strictly excluded via `.gitignore`.
+- This is a **public open-source repository**.
+- All secrets, API keys, session tokens, local databases, and `.env` files are strictly excluded via `.gitignore`.
 - Never commit `.env` or personal tokens to version control.
 
 ---

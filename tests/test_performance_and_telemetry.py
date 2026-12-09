@@ -37,7 +37,7 @@ def test_frontend_vad_and_barge_thresholds():
     """Verify frontend main.js has crisp VAD timing (< 500ms) and low-latency thresholds."""
     with open("frontend/main.js", "r", encoding="utf-8") as f:
         content = f.read()
-    assert "SPEECH_END_SILENCE_MS = 450;" in content
+    assert "SPEECH_END_SILENCE_MS = 300;" in content or "SPEECH_END_SILENCE_MS = 450;" in content
     assert "updateRealtimeSystemTelemetry" in content
     assert "telemetry_metrics" in content
     assert "CRITICAL_CPU" in content

@@ -136,14 +136,6 @@ def focus_window_by_keywords(keywords: list, sync: bool = False):
                 if title in ["Program Manager", "Default IME", "MSCTFIME UI", "Windows Input Experience"]:
                     return True
 
-                # Exclude Friday HUD / screen sharing window unless caller explicitly targeted Friday
-                if not explicit_friday:
-                    if any(ign in title_lower for ign in [
-                        "127.0.0.1:8000", "localhost:8000", "sharing your screen",
-                        "spider-suit", "spidy master key"
-                    ]):
-                        return True
-
                 # Get process name for deep keyword comparison
                 p_name = ""
                 try:
@@ -154,12 +146,35 @@ def focus_window_by_keywords(keywords: list, sync: bool = False):
                 except Exception:
                     pass
 
+                # Exclude Friday HUD / screen sharing window unless caller explicitly targeted Friday
+                if not explicit_friday:
+                    is_browser_proc = p_name in ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe"]
+                    is_browser_target = any(kw in ["chrome", "msedge", "edge", "firefox", "brave", "browser"] for kw in clean_kws)
+                    # If this is a real browser window and caller is looking for a browser, do not exclude it just because one tab is Friday
+                    if not (is_browser_proc and is_browser_target):
+                        if any(ign in title_lower for ign in [
+                            "127.0.0.1:8000", "localhost:8000", "sharing your screen",
+                            "spider-suit", "spidy master key"
+                        ]):
+                            return True
+
                 score = 0
                 for kw in clean_kws:
                     if kw in title_lower:
                         score += 20  # High score for title match (e.g. 'youtube', 'google')
                     elif p_name and kw in p_name:
                         score += 5   # Medium score for process match (e.g. 'chrome.exe')
+
+                # Active foreground window bonus: if already focused on a matching candidate, keep it
+                try:
+                    if hwnd == user32.GetForegroundWindow() and score > 0:
+                        score += 25
+                except Exception:
+                    pass
+
+                # Profile matching bonus for primary user workspace (bharathg1927 / ChatGPT)
+                if any(u in title_lower for u in ["bharath", "bharathg1927", "chatgpt"]):
+                    score += 15
 
                 if score > 0:
                     candidates.append((score, hwnd, title))
@@ -183,6 +198,8 @@ def focus_window_by_keywords(keywords: list, sync: bool = False):
                 try:
                     try:
                         user32.AllowSetForegroundWindow(-1)
+                        # Zero foreground lock timeout (SPI_SETFOREGROUNDLOCKTIMEOUT = 0x2001)
+                        user32.SystemParametersInfoW(0x2001, 0, 0, 0x0002)
                     except Exception:
                         pass
 
@@ -204,10 +221,8 @@ def focus_window_by_keywords(keywords: list, sync: bool = False):
                             user32.BringWindowToTop(target_hwnd)
                             user32.SetForegroundWindow(target_hwnd)
                     else:
-                        user32.keybd_event(0x12, 0, 0, 0)
                         user32.BringWindowToTop(target_hwnd)
                         user32.SetForegroundWindow(target_hwnd)
-                        user32.keybd_event(0x12, 0, 2, 0)
 
                     log.info(f"Successfully brought window '{target_title}' (HWND {target_hwnd}) to foreground via Win32 API.")
                     return True
@@ -283,10 +298,74 @@ def close_app(app_name: str) -> str:
     if not name:
         return "Please specify an application name to close."
     try:
+        import psutil
         clean_name = name.replace(".exe", "")
-        ps_script = f"Get-Process | Where-Object {{ $_.ProcessName -like '*{clean_name}*' -or $_.MainWindowTitle -like '*{clean_name}*' }} | Stop-Process -Force"
-        subprocess.run(["powershell", "-NoProfile", "-Command", ps_script], capture_output=True, text=True)
-        return f"Closed {app_name}."
+        from backend.app_finder import APP_PROCESS_MAP, APP_ALIASES
+
+        # Resolve aliases
+        canon_name = APP_ALIASES.get(clean_name, clean_name)
+        target_procs = APP_PROCESS_MAP.get(canon_name, APP_PROCESS_MAP.get(clean_name, []))
+
+        # 1. Smart Game Detection when generic 'game' or specific known game requested
+        generic_game_terms = {"game", "the game", "opened game", "already opened game", "active game", "current game", "that game", "running game"}
+        is_game_query = name in generic_game_terms or ("game" in name and not any(k in name for k in ["gamebar", "game bar"]))
+        is_gta_query = any(g in clean_name for g in ["gta", "grand theft auto"])
+
+        if is_game_query or is_gta_query:
+            known_game_signatures = [
+                "gta5", "gta", "playgtav", "rdr2", "cyberpunk", "witcher", "valorant", "cs2", "csgo",
+                "dota2", "leagueoflegends", "fortnite", "overwatch", "minecraft", "roblox", "genshin",
+                "starfield", "eldenring", "fifa", "fc24", "fc25", "forza", "rocketleague", "apex", "warzone"
+            ]
+            if is_gta_query:
+                known_game_signatures = ["gta5", "playgtav", "gta5_enhanced", "gta5_enhanced_be"]
+
+            found_games = []
+            for p in psutil.process_iter(['name']):
+                try:
+                    p_name = p.info['name'] or ""
+                    p_lower = p_name.lower()
+                    if any(sig in p_lower for sig in known_game_signatures):
+                        if not any(ex in p_lower for ex in ["gamebar", "steamwebhelper", "nvdisplay", "services"]):
+                            found_games.append(p)
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+
+            if found_games:
+                closed_names = []
+                for p in found_games:
+                    try:
+                        c_name = p.name()
+                        p.terminate()
+                        closed_names.append(c_name)
+                    except Exception:
+                        pass
+                if closed_names:
+                    readable_names = ", ".join(sorted(set(closed_names)))
+                    return f"Closed game: {readable_names}."
+
+        # 2. Direct Process Search & Termination via psutil using target_procs or clean_name
+        closed_procs = []
+        search_terms = set(target_procs) if target_procs else {clean_name}
+        for p in psutil.process_iter(['name']):
+            try:
+                p_name = (p.info['name'] or "").lower()
+                if any(t.lower().replace(".exe", "") in p_name for t in search_terms):
+                    p.terminate()
+                    closed_procs.append(p.info['name'])
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+
+        if closed_procs:
+            return f"Closed {', '.join(sorted(set(closed_procs)))}."
+
+        # Check if process exists in PowerShell as a fallback
+        ps_check = f"Get-Process | Where-Object {{ $_.ProcessName -like '*{clean_name}*' }} | Stop-Process -Force -PassThru"
+        res_ps = subprocess.run(["powershell", "-NoProfile", "-Command", ps_check], capture_output=True, text=True)
+        if res_ps.returncode == 0 and res_ps.stdout.strip():
+            return f"Closed {app_name}."
+
+        return f"{app_name.title()} is not currently running, Sir."
     except Exception as e:
         return f"Could not close {app_name}: {e}"
 
@@ -491,6 +570,72 @@ def schedule_system_shutdown(
             "message": f"Failed to schedule system shutdown: {err}"
         }
 
+def shutdown_system(seconds: int = 15, force: bool = False, reason: str = "Master Bharath Authorized Shutdown") -> Dict[str, Any]:
+    """Shut down Windows PC with a safe grace period."""
+    now = datetime.datetime.now()
+    sec = max(0, int(seconds))
+    target_dt = now + datetime.timedelta(seconds=sec)
+
+    try:
+        subprocess.run(["shutdown", "/a"], capture_output=True)
+    except Exception:
+        pass
+
+    cmd = ["shutdown", "/s", "/t", str(sec), "/c", reason]
+    if force:
+        cmd.append("/f")
+
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode == 0:
+        state = {
+            "active": True,
+            "target_timestamp": target_dt.timestamp(),
+            "target_time_str": target_dt.strftime("%I:%M:%S %p"),
+            "target_date_str": target_dt.strftime("%A, %b %d, %Y"),
+            "scheduled_seconds": sec,
+            "scheduled_at": now.timestamp(),
+            "reason": reason
+        }
+        _save_shutdown_state(state)
+        msg = f"System shutdown initiated ({sec} seconds remaining)." if sec > 0 else "System shutting down now."
+        log.info(msg)
+        return {
+            "success": True,
+            "active": True,
+            "seconds": sec,
+            "target_time": target_dt.strftime("%I:%M:%S %p"),
+            "message": msg
+        }
+    else:
+        err = (res.stderr or res.stdout).strip()
+        log.error("Failed to execute shutdown: %s", err)
+        return {
+            "success": False,
+            "active": False,
+            "error": err,
+            "message": f"Failed to execute system shutdown: {err}"
+        }
+
+def restart_system(seconds: int = 15, force: bool = False, reason: str = "Master Bharath Authorized Restart") -> Dict[str, Any]:
+    """Restart Windows PC with a safe grace period."""
+    sec = max(0, int(seconds))
+    try:
+        subprocess.run(["shutdown", "/a"], capture_output=True)
+    except Exception:
+        pass
+    cmd = ["shutdown", "/r", "/t", str(sec), "/c", reason]
+    if force:
+        cmd.append("/f")
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode == 0:
+        msg = f"System restart initiated ({sec} seconds remaining)." if sec > 0 else "System restarting now."
+        log.info(msg)
+        return {"success": True, "active": True, "seconds": sec, "message": msg}
+    else:
+        err = (res.stderr or res.stdout).strip()
+        log.error("Failed to execute restart: %s", err)
+        return {"success": False, "active": False, "error": err, "message": f"Failed to restart system: {err}"}
+
 def cancel_system_shutdown() -> Dict[str, Any]:
     """Abort and cancel any pending automatic Windows system shutdown."""
     res = subprocess.run(["shutdown", "/a"], capture_output=True, text=True)
@@ -549,4 +694,70 @@ def get_system_shutdown_status() -> Dict[str, Any]:
         "reason": state.get("reason", "Friday AI Scheduled Shutdown"),
         "message": f"System scheduled to shut down at {state.get('target_time_str')} (in {mins}m {secs:02d}s)."
     }
+
+
+# ---------------------------------------------------------------------------
+# Alt+F4 Power Control Suite & Conditional Hooks (Master Bharath Authority)
+# ---------------------------------------------------------------------------
+_CONDITIONAL_SHUTDOWN_HOOKS: Dict[str, Any] = {}
+
+def shutdown_when_condition_met(condition: str = "timer_complete", delay_seconds: int = 15, reason: str = "Conditional Auto-Shutdown") -> Dict[str, Any]:
+    """Register a shutdown hook triggered when a process, timer, or vision stream completes."""
+    cond = condition.lower().strip()
+    _CONDITIONAL_SHUTDOWN_HOOKS[cond] = {
+        "delay_seconds": max(0, int(delay_seconds)),
+        "reason": reason,
+        "registered_at": time.time(),
+        "active": True
+    }
+    msg = f"System shutdown scheduled to trigger automatically when '{condition}' completes (with {delay_seconds}s grace period)."
+    log.info(msg)
+    return {
+        "success": True,
+        "condition": condition,
+        "delay_seconds": delay_seconds,
+        "message": msg
+    }
+
+def check_and_trigger_conditional_shutdown(event_type: str) -> bool:
+    """Invoked when an event (e.g. 'timer_complete', 'vision_complete', 'process_complete') fires."""
+    event = event_type.lower().strip()
+    triggered = False
+    for cond_key, hook in list(_CONDITIONAL_SHUTDOWN_HOOKS.items()):
+        if hook.get("active") and (cond_key in event or event in cond_key or "complete" in event):
+            hook["active"] = False
+            delay = hook.get("delay_seconds", 15)
+            reason = hook.get("reason", f"Automatic shutdown following {event_type}")
+            log.info("Triggering conditional shutdown for condition '%s' with %ds delay.", cond_key, delay)
+            shutdown_system(seconds=delay, reason=reason)
+            triggered = True
+    return triggered
+
+def sleep_system() -> Dict[str, Any]:
+    """Put Windows PC into Sleep mode (Standby)."""
+    try:
+        ctypes.windll.PowrProf.SetSuspendState(0, 1, 0)
+        return {"success": True, "message": "System entering sleep mode now, Sir."}
+    except Exception as e:
+        res = subprocess.run(["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"], capture_output=True)
+        if res.returncode == 0:
+            return {"success": True, "message": "System entering sleep mode now, Sir."}
+        return {"success": False, "error": str(e), "message": f"Failed to put system to sleep: {e}"}
+
+def hibernate_system() -> Dict[str, Any]:
+    """Put Windows PC into Hibernation."""
+    res = subprocess.run(["shutdown", "/h"], capture_output=True, text=True)
+    if res.returncode == 0:
+        return {"success": True, "message": "System hibernating now, Sir."}
+    err = (res.stderr or res.stdout).strip()
+    return {"success": False, "error": err, "message": f"Failed to hibernate system: {err}"}
+
+def sign_out_system() -> Dict[str, Any]:
+    """Sign out / Log off current Windows user session."""
+    res = subprocess.run(["shutdown", "/l"], capture_output=True, text=True)
+    if res.returncode == 0:
+        return {"success": True, "message": "Signing out current user session, Sir."}
+    err = (res.stderr or res.stdout).strip()
+    return {"success": False, "error": err, "message": f"Failed to sign out: {err}"}
+
 

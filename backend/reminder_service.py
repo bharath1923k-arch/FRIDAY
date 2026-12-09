@@ -51,6 +51,13 @@ async def _timer_countdown_task(timer_obj: Dict[str, Any]):
     await asyncio.sleep(wait_sec)
     timer_obj["completed"] = True
     log.info(f"Countdown timer '{timer_obj['label']}' expired!")
+    try:
+        from backend.system_service import check_and_trigger_conditional_shutdown
+        check_and_trigger_conditional_shutdown("timer_complete")
+        if "shutdown" in timer_obj.get("label", "").lower():
+            check_and_trigger_conditional_shutdown("shutdown_timer")
+    except Exception as e_hook:
+        log.warning("Conditional shutdown timer hook error: %s", e_hook)
 
 
 def list_active_timers() -> Dict[str, Any]:

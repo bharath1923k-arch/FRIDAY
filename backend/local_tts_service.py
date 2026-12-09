@@ -113,31 +113,76 @@ class LocalTTSEngine:
         lang: str = "en-us"
     ) -> Optional[bytes]:
         """Synthesize text into raw PCM16 audio bytes at native 24kHz for direct WebSocket streaming."""
-        if not self._initialized and not self.initialize():
-            return None
-
         clean_text = (text or "").strip()
         if not clean_text:
             return None
 
-        chosen_voice = voice or DEFAULT_VOICE
-        if chosen_voice not in self._available_voices:
-            chosen_voice = "af_bella" if "af_bella" in self._available_voices else (self._available_voices[0] if self._available_voices else "af_heart")
+        # 1. Tamil script detection -> Studio Edge Neural ta-IN-PallaviNeural (Female, studio quality)
+        if any('\u0b80' <= c <= '\u0bff' for c in clean_text):
+            tamil_pcm = _synthesize_edge_tts_sync(clean_text, "ta-IN-PallaviNeural")
+            if tamil_pcm:
+                return tamil_pcm
 
-        actual_speed = speed if speed is not None else DEFAULT_SPEED
+        # 2. Hindi script detection -> Studio Edge Neural hi-IN-SwaraNeural
+        if any('\u0900' <= c <= '\u097f' for c in clean_text):
+            hindi_pcm = _synthesize_edge_tts_sync(clean_text, "hi-IN-SwaraNeural")
+            if hindi_pcm:
+                return hindi_pcm
 
-        try:
-            samples, sample_rate = self._kokoro.create(
-                clean_text,
-                voice=chosen_voice,
-                speed=actual_speed,
-                lang=lang
-            )
-            i16 = (np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
-            return i16.tobytes()
-        except Exception as e:
-            log.error("Kokoro PCM16 speech synthesis error: %s", e)
+        # 3. English: Try local Kokoro-82M ONNX first
+        if self._initialized or self.initialize():
+            chosen_voice = voice or DEFAULT_VOICE
+            if chosen_voice not in self._available_voices:
+                chosen_voice = "af_bella" if "af_bella" in self._available_voices else (self._available_voices[0] if self._available_voices else "af_heart")
+
+            actual_speed = speed if speed is not None else DEFAULT_SPEED
+
+            try:
+                samples, sample_rate = self._kokoro.create(
+                    clean_text,
+                    voice=chosen_voice,
+                    speed=actual_speed,
+                    lang=lang
+                )
+                i16 = (np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
+                return i16.tobytes()
+            except Exception as e:
+                log.warning("Kokoro PCM16 speech synthesis notice: %s. Falling back to Edge Neural.", e)
+
+        # 4. Fallback for English to Edge Neural (Ava Multilingual provides natural, caring conversational timbre matching Aoede)
+        return _synthesize_edge_tts_sync(clean_text, "en-US-AvaMultilingualNeural")
+
+
+import concurrent.futures
+
+_EDGE_TTS_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="edge_tts")
+
+
+def _synthesize_edge_tts_sync(text: str, voice: str) -> Optional[bytes]:
+    """Helper to synchronously stream Edge TTS neural audio converted into 24kHz PCM16 bytes."""
+    import edge_tts
+
+    async def _fetch():
+        communicate = edge_tts.Communicate(text, voice, rate="+5%")
+        chunks = []
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                chunks.append(chunk["data"])
+        return b"".join(chunks)
+
+    try:
+        raw_mp3 = _EDGE_TTS_POOL.submit(asyncio.run, _fetch()).result(timeout=6.0)
+        if not raw_mp3:
             return None
+        data, sr = sf.read(io.BytesIO(raw_mp3))
+        if sr != 24000:
+            import scipy.signal
+            num_samples = int(len(data) * 24000 / sr)
+            data = scipy.signal.resample(data, num_samples)
+        return (np.clip(data, -1.0, 1.0) * 32767.0).astype(np.int16).tobytes()
+    except Exception as e:
+        log.warning("Edge TTS sync PCM16 error: %s", e)
+        return None
 
 
 tts_engine = LocalTTSEngine.get_instance()
@@ -196,7 +241,7 @@ async def synthesize_audio(
     # 3. English / General
     try:
         import edge_tts
-        communicate = edge_tts.Communicate(clean_text, "en-US-AriaNeural")
+        communicate = edge_tts.Communicate(clean_text, "en-US-AvaMultilingualNeural", rate="+5%")
         chunks = []
         async for chunk in communicate.stream():
             if chunk["type"] == "audio":

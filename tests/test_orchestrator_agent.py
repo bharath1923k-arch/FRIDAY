@@ -240,3 +240,72 @@ def test_voice_dispatch_tool_orchestration_integration(monkeypatch):
     assert "get_workflow_status" in decl_names
     assert "auto_heal_cluster" in decl_names
     assert "broadcast_cluster_event" in decl_names
+
+@pytest.mark.parametrize("stop_at", ["before", "/parent", "/a", "failure"])
+def test_workflow_cancellation_preserves_started_outcomes(tmp_path, monkeypatch, stop_at):
+    import threading
+    from backend import orchestrator_service as module
+
+    service = module.OrchestratorService(db_path=tmp_path / "cancel-workflow.db")
+    cancelled = threading.Event()
+    calls = []
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def read(self):
+            return b'{"actual": "completed"}'
+
+    def dispatch(request, **kwargs):
+        path = "/" + request.full_url.rsplit("/", 1)[1]
+        calls.append(path)
+        if path == stop_at or stop_at == "failure":
+            cancelled.set()
+        if stop_at == "failure":
+            raise TimeoutError("mock agent failure")
+        return Response()
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", dispatch)
+    if stop_at == "before":
+        cancelled.set()
+    steps = [{"step_id": name, "port": 8001, "path": "/" + name} for name in ("parent", "a", "b")]
+    result = service.execute_workflow("test-dependencies", {"steps": steps}, cancelled=cancelled)
+    expected = {"before": [], "/parent": ["/parent"], "/a": ["/parent", "/a"], "failure": ["/parent"]}
+    assert calls == expected[stop_at]
+    assert result["status"] == "CANCELLED"
+    assert result["success"] is False
+    assert service.get_workflow_status(result["workflow_id"])["status"] == "CANCELLED"
+    assert list(result["results"]) == [path.lstrip("/") for path in calls]
+    if stop_at in {"/parent", "/a"}:
+        assert result["results"][stop_at.lstrip("/")]["data"] == {"actual": "completed"}
+    if stop_at == "failure":
+        assert result["results"]["parent"]["status"] == "offline_simulated"
+
+@pytest.mark.parametrize(("route", "body", "method", "result"), [
+    ("/api/cluster/events/publish", {"topic": "test", "sender": "test", "payload": {}},
+     "publish_event", "evt_test"),
+    ("/api/cluster/workflow/execute", {"workflow_name": "test"},
+     "execute_workflow", {"success": True}),
+])
+def test_cluster_mutation_requires_existing_ipc_policy(monkeypatch, route, body, method, result):
+    from unittest.mock import Mock
+    from backend import security_config
+
+    monkeypatch.setattr(security_config, "FRIDAY_IPC_TOKEN", "synthetic-orchestrator-token")
+    action = Mock(return_value=result)
+    monkeypatch.setattr(orchestrator_service, method, action)
+    local = TestClient(orchestrator_app, client=("127.0.0.1", 55555))
+    remote = TestClient(orchestrator_app, client=("192.0.2.10", 55555))
+    assert remote.post(route, json=body).status_code == 403
+    assert remote.post(route, json=body, headers={IPC_HEADER: "invalid"}).status_code == 403
+    assert local.post(route, json=body, headers={"Origin": "https://untrusted.invalid"}).status_code == 403
+    action.assert_not_called()
+    assert local.post(route, json=body).json()["success"] is True
+    assert remote.post(route, json=body, headers={IPC_HEADER: "synthetic-orchestrator-token"}).json()["success"] is True
+    assert action.call_count == 2

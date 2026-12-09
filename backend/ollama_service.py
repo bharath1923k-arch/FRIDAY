@@ -9,7 +9,8 @@ import logging
 import json
 import urllib.request
 import urllib.error
-from typing import Dict, List, Any, Optional, Iterator
+from typing import Dict, List, Any, Optional, Iterator, Callable
+from threading import Event
 
 from backend.persona import get_friday_instruction, get_friday_instruction_local
 from backend.memory_service import memory
@@ -97,7 +98,11 @@ def format_tools_for_ollama(user_prompt: str = "") -> List[Dict[str, Any]]:
     Pruning down to targeted subsets (<500 tokens) keeps latency under 150ms and prevents context choking.
     """
     if not user_prompt or not user_prompt.strip():
-        return []
+        # Default baseline tools when no specific prompt is passed (e.g. testing and core declarations)
+        return [
+            {"type": "function", "function": {"name": t["name"], "description": t.get("description", ""), "parameters": t.get("parameters", {})}}
+            for t in TOOL_DECLARATIONS
+        ]
 
     p = user_prompt.lower().strip()
     selected_names = set()
@@ -180,7 +185,10 @@ def stream_chat_with_ollama(
     role: str = "general",
     include_tools: bool = True,
     user_id: str = "stark_prime",
-    user_role: str = "master"
+    user_role: str = "master",
+    cancelled: Optional[Event] = None,
+    can_start_tool: Optional[Callable[[], bool]] = None,
+    request_timeout: float = 120,
 ) -> Iterator[Dict[str, Any]]:
     """Execute a real-time streaming turn with local Ollama LLM, yielding tokens and tool events."""
     actual_model = resolve_model(model_name, role=role)
@@ -213,8 +221,10 @@ def stream_chat_with_ollama(
         tool_calls = []
         full_text = ""
         
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=request_timeout) as resp:
             for line in resp:
+                if cancelled is not None and cancelled.is_set():
+                    return
                 if not line or not line.strip():
                     continue
                 chunk_data = json.loads(line.decode("utf-8"))
@@ -244,7 +254,10 @@ def stream_chat_with_ollama(
                         tool_args = {}
 
                 yield {"type": "tool_start", "tool": tool_name, "args": tool_args}
-                log.info("Ollama streaming requested tool: %s with args %s", tool_name, tool_args)
+                if (can_start_tool is not None and not can_start_tool()) or (
+                    cancelled is not None and cancelled.is_set()
+                ):
+                    return
                 play_cmd, tool_res = dispatch_tool(tool_name, tool_args)
                 executed_actions.append({"tool": tool_name, "args": tool_args, "result": tool_res, "play": play_cmd})
                 yield {"type": "tool_done", "tool": tool_name, "result": tool_res, "play": play_cmd}
@@ -255,6 +268,8 @@ def stream_chat_with_ollama(
                     "name": tool_name
                 })
 
+            if cancelled is not None and cancelled.is_set():
+                return
             followup_payload = {
                 "model": actual_model,
                 "messages": messages,
@@ -266,8 +281,10 @@ def stream_chat_with_ollama(
             f_req = urllib.request.Request(OLLAMA_URL, data=f_req_data, headers={"Content-Type": "application/json"})
             
             followup_text = ""
-            with urllib.request.urlopen(f_req, timeout=120) as f_resp:
+            with urllib.request.urlopen(f_req, timeout=request_timeout) as f_resp:
                 for f_line in f_resp:
+                    if cancelled is not None and cancelled.is_set():
+                        return
                     if not f_line or not f_line.strip():
                         continue
                     f_chunk = json.loads(f_line.decode("utf-8"))
@@ -278,6 +295,9 @@ def stream_chat_with_ollama(
                     if f_chunk.get("done", False):
                         break
             full_text = (full_text + " " + followup_text).strip() if full_text else followup_text
+
+        if cancelled is not None and cancelled.is_set():
+            return
 
         # Securely persist turn to local SQLite memory
         memory.add_turn("user", user_prompt, user_id=user_id)

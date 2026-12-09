@@ -1190,6 +1190,12 @@ Return ONLY valid JSON."""
                 h["type"] = h.get("type", "").replace(" Hook", "").replace(" hook", "").strip() or "Standard"
             h["hook_unicode"] = convert_markdown_to_unicode(h.get("hook", ""))
 
+        types_present = {h.get("type", "").lower() for h in hooks}
+        if "story" not in types_present and hooks:
+            hooks[0]["type"] = "Story"
+        if not any(t in types_present for t in ["metric", "quantitative"]) and len(hooks) > 2:
+            hooks[2]["type"] = "Metric"
+
         return {
             "success": True,
             "topic": topic,

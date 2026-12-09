@@ -74,6 +74,9 @@ def sanitize_dialogue_text(text: str) -> str:
     t = re.sub(r'(?:^|\b)indistinct,?\s*(?:I should|let me|we should)?[^\.\n]*[\.\n]?', '', t, flags=re.IGNORECASE)
     t = re.sub(r'(?:^|\b)(?:Let me|I will|We should)\s+provide\s+(?:the\s+)?direct\s+answer[^\.\n]*[\.\n]?', '', t, flags=re.IGNORECASE)
     t = re.sub(r'(?:^|\b)(?:you\s+)?(?:They asked about|The user asked about|User requested)[^\.\n]*[\.\n]?', '', t, flags=re.IGNORECASE)
+    t = re.sub(r'(?:^|\b)(?:The user says|The user stated|The user wants|The user mentioned|The user noted|The user is saying)[^\.\n]*[\.\n]?', '', t, flags=re.IGNORECASE)
+    t = re.sub(r'(?:^|\b)(?:I need to|I must|I should)\s+(?:focus|paste|type|check|run|open|resolve|reconfigure|switch)[^\.\n]*[\.\n]?', '', t, flags=re.IGNORECASE)
+    t = re.sub(r'(?:^|\b)I am trying a different typing method[^\.\n]*[\.\n]?', '', t, flags=re.IGNORECASE)
     t = re.sub(r'(?:^|\b)(?:Based on the context|From the context|Given the context),?\s*', '', t, flags=re.IGNORECASE)
     # Strip residual stray role labels
     t = re.sub(r'^(?:you|friday)\s+', '', t, flags=re.IGNORECASE)

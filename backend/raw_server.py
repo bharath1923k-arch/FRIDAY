@@ -10,13 +10,14 @@ generator — it ends when a turn completes. You must call it again in a loop fo
 Mira also CONTROLS MUSIC via function calling (tools.py), returning INSTANTLY so the voice never stalls.
 """
 import asyncio
+from threading import BoundedSemaphore, Event
 import json
 import logging
 import os
 import re
 import urllib.request
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, List, Optional, Tuple, Callable, Awaitable
 
 from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -45,12 +46,18 @@ LANGUAGE_MAP = {
     "en-US": "English",
     "en-GB": "English (UK)",
     "en-IN": "English (India)",
+    "ta-IN": "Tamil",
+    "ta": "Tamil",
+    "tamil": "Tamil",
+    "te-IN": "Telugu",
+    "te": "Telugu",
+    "telugu": "Telugu",
+    "hi-IN": "Hindi",
+    "hi": "Hindi",
+    "hindi": "Hindi",
     "es-ES": "Spanish",
     "fr-FR": "French",
     "de-DE": "German",
-    "hi-IN": "Hindi",
-    "ta-IN": "Tamil",
-    "te-IN": "Telugu",
     "ja-JP": "Japanese",
     "pt-BR": "Portuguese",
     "zh-CN": "Chinese",
@@ -59,20 +66,36 @@ LANGUAGE_MAP = {
 # Curated set of essential, high-frequency voice tools to minimize Gemini Live decode latency & avoid tool hesitation
 CORE_VOICE_TOOL_NAMES = {
     # System & Hardware Controls
-    "set_volume", "volume_up", "volume_down", "mute", "unmute",
+    "set_volume", "volume_up", "volume_down", "mute", "unmute", "change_system_volume",
     "set_brightness", "brightness_up", "brightness_down",
-    "lock_pc", "take_screenshot", "get_system_telemetry", "get_system_info", "get_wifi_status",
+    "lock_pc", "lock_workstation", "take_screenshot", "open_camera", "close_camera", "get_system_telemetry", "get_system_info", "get_wifi_status",
+    # Deep OS Input, Cursoring & Navigation
+    "scroll_screen", "move_cursor", "click_target", "open_windows_search", "open_or_focus_folder",
+    "type_anywhere_with_confirmation", "confirm_system_typing", "cancel_system_typing",
+    # Agent Studios & Drawers
+    "open_linkedin_drawer", "open_github_drawer", "open_code_drawer", "open_rag_drawer", "open_healing_drawer", "open_agents_hub",
+    # Full OS Power Controls
+    "shutdown_system", "restart_system", "sleep_system", "hibernate_system", "sign_out_system",
+    "schedule_system_shutdown", "cancel_system_shutdown", "shutdown_when_condition_met",
+    # Vision & Screen Optical Perception
+    "analyze_screen_with_vision", "capture_vision_frame",
     # App & Browser Navigation
     "open_app", "close_app", "open_website", "open_youtube_search", "open_google_search",
-    "open_new_tab", "close_tab", "switch_browser_tab", "reopen_closed_tab",
+    "open_new_tab", "close_tab", "switch_browser_tab", "reopen_closed_tab", "navigate_active_tab",
     "focus_window", "minimize_all_windows",
     # Media & Entertainment
-    "play_track", "pause", "next_track", "previous_track", "skip",
+    "play_track", "pause", "next_track", "previous_track", "skip", "get_current_song_info", "execute_routine",
     # Generative AI Media
     "generate_image", "generate_video",
-    # Utilities, Memory & Timers
-    "send_whatsapp_message", "set_timer", "cancel_all_timers", "list_active_timers",
-    "get_weather", "remember_preference", "recall_memory"
+    # Utilities, Memory, Time & Timers
+    "get_system_time", "send_whatsapp_message", "set_timer", "cancel_all_timers", "list_active_timers",
+    "get_weather", "remember_preference", "recall_memory",
+    # Biometrics & Voice Security
+    "search_github_biometrics_repos", "deep_analyze_github_repository", "search_my_github_repos", "set_voice_lock", "get_voice_lock_status",
+    # Mail & Inbox Intelligence (Port 8012)
+    "check_important_emails", "get_email_summary", "get_latest_email", "search_emails", "archive_email", "bulk_triage_promotional", "security_audit_email", "extract_deadlines_and_events", "draft_email_response", "sync_mailbox", "add_mail_vip",
+    # Holographic Knowledge Canvas & Academic Document Drafting
+    "project_knowledge_canvas", "get_exam_study_guide", "create_and_open_document"
 }
 
 def build_live_config(lang: str = "English", user_role: str = "master") -> types.LiveConnectConfig:
@@ -92,7 +115,14 @@ def build_live_config(lang: str = "English", user_role: str = "master") -> types
             custom_vocabulary=[
                 "Friday", "Spidey", "Bharath", "Spider-Suit", "system health",
                 "system status", "system build", "CPU health", "LeetCode",
-                "DevOps", "LinkedIn", "GitHub", "machan", "bro"
+                "DevOps", "LinkedIn", "GitHub", "machan", "bro",
+                "Challakutty", "Chellakutty", "Enna panra", "pesu", "sollu",
+                "kekkutha", "puriyutha", "theriyutha", "unmute", "mute",
+                "mail", "email", "inbox", "urgent", "important", "CVE",
+                "scroll", "scroll down", "scroll up", "scrolling", "page down", "page up",
+                "tab", "second tab", "first tab", "next tab", "previous tab",
+                "click", "double click", "right click", "cursor", "search", "Windows Search",
+                "study guide", "16 mark", "16 marks", "penetration testing", "knowledge canvas", "exam answer", "Notepad"
             ]
         ),
         output_audio_transcription=types.AudioTranscriptionConfig(),
@@ -111,7 +141,11 @@ from backend.acoustic_filter import AcousticFilter, global_acoustic_filter
 from backend.biometrics_service import global_biometrics_service
 
 active_connections: set[WebSocket] = set()
-active_live_holder: dict = {"ws": None, "session_ctx": None, "lock": None}
+active_voice_by_user: dict[str, WebSocket] = {}
+OLLAMA_VOICE_DEADLINE_SECONDS = 45
+OLLAMA_VOICE_IO_TIMEOUT_SECONDS = 30
+ollama_voice_slots = BoundedSemaphore(4)
+voice_generation_cancellers: dict[WebSocket, Callable[[], Awaitable[None]]] = {}
 main_loop = None
 global_tray = None
 
@@ -191,15 +225,35 @@ async def lifespan(app: FastAPI):
                 except Exception as ex:
                     log.warning("Error broadcasting spider alert: %s", ex)
 
+    def on_mail_alert(alert):
+        log.warning("Broadcasting Mail Alert to active WebSockets: %s", alert.get("voice_text"))
+        if main_loop and main_loop.is_running():
+            msg = json.dumps({
+                "type": "mail_alert",
+                "alert": alert,
+                "message": alert.get("subject", "Urgent Email"),
+                "voice_text": alert.get("voice_text", "Sir, an urgent email has arrived.")
+            })
+            for conn in list(active_connections):
+                try:
+                    asyncio.run_coroutine_threadsafe(
+                        conn.send_text(msg),
+                        main_loop
+                    )
+                except Exception as ex:
+                    log.warning("Error broadcasting mail alert: %s", ex)
+
+    from backend.mail_service import mail_service
+    mail_service.register_alert_listener(on_mail_alert)
     register_alert_listener(on_spider_alert)
     start_spider_sense_monitor()
-    log.info("Friday Native System Tray, Hotkeys, & Spider-Sense Alert Services Active.")
+    log.info("Friday Native System Tray, Hotkeys, Mail Surveillance & Spider-Sense Alert Services Active.")
 
     async def _broadcast_telemetry_loop():
         from backend.hardware_service import get_realtime_system_metrics
         while True:
             try:
-                await asyncio.sleep(1.5)
+                await asyncio.sleep(0.35)  # Ultra-smooth 350ms real-time telemetry stream
                 if active_connections:
                     metrics = get_realtime_system_metrics()
                     msg = json.dumps({
@@ -220,6 +274,7 @@ async def lifespan(app: FastAPI):
 
     yield
     t_task.cancel()
+    mail_service.unregister_alert_listener(on_mail_alert)
     unregister_alert_listener(on_spider_alert)
     stop_spider_sense_monitor()
     if global_tray:
@@ -441,14 +496,20 @@ PUBLIC_PATHS = {
     "/api/voice/specifications", "/api/chat", "/api/ollama/chat", "/api/ollama/stream", "/api/tts/speak", "/api/stt/transcribe", "/api/vision/local-analyze",
     "/api/media/generate-image", "/api/media/generate-video", "/api/media/gallery",
     "/api/system-shutdown", "/api/system-time", "/api/system-brightness",
-    "/api/trading/status", "/api/trading/launch", "/api/trading/stop", "/api/trading/strategy", "/api/trading/backtest", "/api/trading/pips"
+    "/api/telemetry/realtime", "/api/spider-sense/status",
+    "/api/trading/status", "/api/trading/launch", "/api/trading/stop", "/api/trading/strategy", "/api/trading/backtest", "/api/trading/pips",
+    "/api/career/pipeline", "/api/career/generate-pitch", "/api/career/winter-arc", "/api/career/tata-sprint", "/api/career/winter-arc/badge",
+    "/api/vapt/recon", "/api/vapt/bounty-recon", "/api/vapt/lab-writeup",
+    "/api/security/secret-scan",
+    "/api/sentry/status", "/api/sentry/arm", "/api/sentry/lockdown",
+    "/api/mail/inbox", "/api/mail/sync", "/api/mail/summarize", "/api/mail/mark_read", "/api/mail/draft"
 }
 
 @app.middleware("http")
 async def enforce_spidy_security(request: Request, call_next):
     path = request.url.path
 
-    if path in PUBLIC_PATHS or path.startswith("/assets/") or path.startswith("/css/") or path.startswith("/media/") or path.startswith("/master-template") or path.startswith("/trading-static"):
+    if path in PUBLIC_PATHS or path.startswith("/assets/") or path.startswith("/css/") or path.startswith("/media/") or path.startswith("/master-template") or path.startswith("/trading-static") or path.startswith("/_next/"):
         return await call_next(request)
 
     # Check if request targets an internal API route
@@ -701,6 +762,9 @@ async def logout(request: Request):
         conns = session_active_websockets.pop(session_token, set())
         for ws_conn in list(conns):
             try:
+                cancel_generation = voice_generation_cancellers.pop(ws_conn, None)
+                if cancel_generation is not None:
+                    await cancel_generation()
                 await ws_conn.close(code=4001, reason="Session Revoked")
             except Exception:
                 pass
@@ -855,6 +919,9 @@ if MASTER_TEMPLATE.exists():
 SPIDY_STATIC_DIR = Path(r"C:\Users\bhara\.gemini\antigravity\scratch\spidy\Frontend_Dashboard\dashboard_app\out")
 if SPIDY_STATIC_DIR.exists():
     app.mount("/trading-static", StaticFiles(directory=str(SPIDY_STATIC_DIR), html=True), name="trading-static")
+    next_static_dir = SPIDY_STATIC_DIR / "_next"
+    if next_static_dir.exists():
+        app.mount("/_next", StaticFiles(directory=str(next_static_dir)), name="next-static")
 
 NO_CACHE_HEADERS = {
     "Cache-Control": "no-cache, no-store, must-revalidate",
@@ -873,6 +940,12 @@ async def get_main_js():
 @app.get("/overlay.html")
 async def get_overlay_html():
     return FileResponse(FRONTEND / "overlay.html")
+
+@app.get("/hud")
+@app.get("/cyber_hud")
+async def get_cyber_hud():
+    """Serves the Dual-Screen Glassmorphic 3D Cyber HUD."""
+    return FileResponse(FRONTEND / "cyber_hud.html", headers=NO_CACHE_HEADERS)
 
 APK_FILE = Path(__file__).resolve().parents[1] / "Friday.apk"
 
@@ -1018,7 +1091,10 @@ async def handle_direct_chat(req: DirectChatRequest):
         if t_name == "stop_speaking":
             return {"success": True, "response": t_ack, "tool": t_name}
         _c, _r = await dispatch_tool_via_agent_cluster(t_name, t_args, user_id=req.user_id)
-        reply = t_ack or (f"Acknowledged, Sir. {str(_r)[:200]}" if _r else "Action executed, Sir.")
+        if t_name in ("check_important_emails", "get_email_summary", "get_latest_email", "search_emails", "bulk_triage_promotional", "security_audit_email", "extract_deadlines_and_events", "archive_email"):
+            reply = format_mail_voice_briefing(_r, user_text=u_text)
+        else:
+            reply = t_ack or (f"Acknowledged, Sir. {str(_r)[:200]}" if _r else "Action executed, Sir.")
         memory.add_turn("user", u_text, user_id=req.user_id)
         memory.add_turn("friday", reply, user_id=req.user_id)
         return {"success": True, "response": reply, "tool": t_name, "result": _r}
@@ -1973,6 +2049,191 @@ async def trading_pips_endpoint(req: TradingPipRequest):
         trade_type=req.trade_type or "BUY"
     )
 
+# ============================================================================
+# Cybersecurity & VAPT Recon Endpoints (Port 8000)
+# ============================================================================
+class VaptReconRequest(BaseModel):
+    target: Optional[str] = "127.0.0.1"
+
+@app.post("/api/vapt/recon")
+async def vapt_recon_endpoint(req: Optional[VaptReconRequest] = None):
+    """Execute offensive security reconnaissance against host or IP."""
+    from backend.vapt_service import vapt_service
+    target = req.target if req and req.target else "127.0.0.1"
+    return await vapt_service.execute_vapt_recon(target_host=target)
+
+@app.get("/api/vapt/recon")
+async def vapt_recon_get_endpoint():
+    """Retrieve default localhost scan and security header assessment."""
+    from backend.vapt_service import vapt_service
+    return await vapt_service.execute_vapt_recon(target_host="127.0.0.1")
+
+class BountyReconRequest(BaseModel):
+    scope: Optional[str] = "localhost"
+
+@app.post("/api/vapt/bounty-recon")
+async def bounty_recon_endpoint(req: Optional[BountyReconRequest] = None):
+    """Execute Assetnote-grade attack surface discovery across wildcard scope."""
+    from backend.vapt_service import vapt_service
+    scope = req.scope if req and req.scope else "localhost"
+    return await vapt_service.execute_bounty_scope_recon(scope_target=scope)
+
+class LabWriteupRequest(BaseModel):
+    lab_name: str
+    platform: Optional[str] = "TryHackMe"
+    target_ip: Optional[str] = "10.10.10.100"
+    difficulty: Optional[str] = "Medium"
+    vulnerabilities: Optional[List[str]] = None
+    owasp_category: Optional[str] = "A01:2021-Broken Access Control"
+    user_flag: Optional[str] = ""
+    root_flag: Optional[str] = ""
+
+@app.post("/api/vapt/lab-writeup")
+async def lab_writeup_endpoint(req: LabWriteupRequest):
+    """Generate standardized PTES & 16-Mark lab walkthrough report."""
+    from backend.pentest_scribe_service import pentest_scribe_service
+    return pentest_scribe_service.generate_ptes_walkthrough(
+        lab_name=req.lab_name,
+        platform=req.platform or "TryHackMe",
+        target_ip=req.target_ip or "10.10.10.100",
+        difficulty=req.difficulty or "Medium",
+        vulnerabilities=req.vulnerabilities,
+        owasp_category=req.owasp_category or "A01:2021-Broken Access Control",
+        user_flag=req.user_flag or "",
+        root_flag=req.root_flag or ""
+    )
+
+@app.get("/api/vapt/lab-writeup")
+async def list_lab_writeups_endpoint():
+    """List all saved offensive lab walkthrough write-ups."""
+    from backend.pentest_scribe_service import pentest_scribe_service
+    return {"success": True, "writeups": pentest_scribe_service.list_walkthroughs()}
+
+@app.get("/api/security/secret-scan")
+async def security_secret_scan_endpoint():
+    """Scan Git staged files for API credentials, tokens, and private keys."""
+    from backend.security.secret_shield import secret_shield_scanner
+    is_clean, leaks = secret_shield_scanner.scan_git_staged_files()
+    return {"success": True, "is_clean": is_clean, "leaks_detected": len(leaks), "leaks": leaks}
+
+# ============================================================================
+# Career Hunter & Recruiter Pitch Endpoints (Port 8000 Gateway to Port 8013)
+# ============================================================================
+@app.get("/api/career/pipeline")
+async def career_pipeline_endpoint():
+    """Retrieve tracked offensive security jobs, Australian opportunities, and profile."""
+    from backend.career_agent import career_service
+    return {
+        "success": True,
+        "pipeline": career_service.get_pipeline_summary(),
+        "australian": career_service.search_australian_opportunities(),
+        "profile": career_service.get_profile(),
+        "winter_arc": career_service.get_winter_arc_summary()
+    }
+
+class CareerPitchRequest(BaseModel):
+    company: str
+    role: str
+    recruiter_name: Optional[str] = None
+
+@app.post("/api/career/generate-pitch")
+async def career_pitch_endpoint(req: CareerPitchRequest):
+    """Generate high-conversion outreach pitch for Australian recruiters."""
+    from backend.career_agent import career_service
+    pitch = career_service.synthesize_pitch(
+        company=req.company,
+        role_title=req.role,
+        recruiter_name=req.recruiter_name or "Hiring Team"
+    )
+    return {"success": True, "pitch": pitch}
+
+@app.get("/api/career/winter-arc")
+async def career_winter_arc_endpoint():
+    """Retrieve Winter Arc daily offensive lab streak and metrics."""
+    from backend.career_agent import career_service
+    return career_service.get_winter_arc_summary()
+
+@app.get("/api/career/tata-sprint")
+async def career_tata_sprint_endpoint():
+    """Get live status of TATA Virtual Cyber Security Internship Simulation tasks."""
+    from backend.career_service import career_service
+    return {"success": True, "tata_sprint": career_service.get_tata_sprint_status()}
+
+@app.get("/api/career/winter-arc/badge")
+async def career_winter_arc_badge_endpoint():
+    """Generate and return dynamic Winter Arc SVG badge."""
+    from backend.career_service import career_service
+    svg = career_service.generate_winter_arc_badge_svg()
+    from fastapi.responses import Response
+    return Response(content=svg, media_type="image/svg+xml")
+
+# ============================================================================
+# E.D.I.T.H. Vision Sentry & Defense Endpoints (Port 8000)
+# ============================================================================
+@app.get("/api/sentry/status")
+async def sentry_status_endpoint():
+    """Retrieve E.D.I.T.H. Vision Sentry surveillance state and recent logs."""
+    from backend.sentry_service import sentry_service
+    return sentry_service.get_status()
+
+class SentryArmRequest(BaseModel):
+    armed: bool
+
+@app.post("/api/sentry/arm")
+async def sentry_arm_endpoint(req: SentryArmRequest):
+    """Toggle Sentry armed/disarmed defense state."""
+    from backend.sentry_service import sentry_service
+    if req.armed:
+        return sentry_service.arm()
+    else:
+        return sentry_service.disarm()
+
+@app.post("/api/sentry/lockdown")
+async def sentry_lockdown_endpoint():
+    """Trigger emergency workstation lockdown."""
+    from backend.sentry_service import sentry_service
+    return sentry_service.trigger_intruder_lockout()
+
+# ============================================================================
+# Mail Intelligence Gateway Endpoints (Port 8000 Gateway to Port 8012)
+# ============================================================================
+@app.get("/api/mail/inbox")
+async def mail_inbox_gateway_endpoint(filter_mode: str = "urgent", limit: int = 25):
+    """Retrieve priority-sorted messages from Mail Monitoring Agent."""
+    from backend.mail_agent import mail_service
+    return mail_service.get_inbox_messages(filter_mode=filter_mode, limit=limit)
+
+@app.post("/api/mail/sync")
+async def mail_sync_gateway_endpoint():
+    """Trigger synchronous IMAP mailbox update."""
+    from backend.mail_agent import mail_service
+    return mail_service.sync_inbox()
+
+@app.get("/api/mail/summarize")
+async def mail_summarize_gateway_endpoint():
+    """Retrieve natural spoken summary of inbox for Friday voice response."""
+    from backend.mail_agent import mail_service
+    return mail_service.generate_executive_summary()
+
+class MailMarkReadRequest(BaseModel):
+    uid: int
+
+@app.post("/api/mail/mark_read")
+async def mail_mark_read_gateway_endpoint(req: MailMarkReadRequest):
+    """Mark an email as read."""
+    from backend.mail_agent import mail_service
+    return mail_service.mark_as_read(uid=req.uid)
+
+class MailDraftRequest(BaseModel):
+    uid: int
+    instructions: Optional[str] = ""
+
+@app.post("/api/mail/draft")
+async def mail_draft_gateway_endpoint(req: MailDraftRequest):
+    """Draft reply to email."""
+    from backend.mail_agent import mail_service
+    return mail_service.draft_reply(uid=req.uid, instructions=req.instructions or "")
+
 @app.get("/health")
 async def gateway_health_check():
     return {"status": "ok", "service": "Friday Voice Gateway", "port": 8000}
@@ -2017,7 +2278,7 @@ async def evaluate_speech_directedness_endpoint(req: DirectedSpeechRequest):
         speaker_identity=req.speaker_identity,
         energy_rms=req.energy_rms
     )
-    return {"success": True, "evaluation": res}
+    return {**res, "success": True, "evaluation": res}
 
 @app.get("/api/voice/specifications")
 async def get_voice_acoustic_specifications_endpoint():
@@ -2034,6 +2295,49 @@ async def get_latest_webcam_endpoint():
         "success": True,
         "has_cached_frame": frame is not None,
         "frame_length": len(frame) if frame else 0
+    }
+
+class DocumentActionRequest(BaseModel):
+    title: Optional[str] = "Academic Notes"
+    content: Optional[str] = ""
+    file_path: Optional[str] = None
+    app: Optional[str] = "notepad"
+
+@app.post("/api/document/open-in-notepad")
+async def open_document_in_notepad_endpoint(req: DocumentActionRequest):
+    """Save content and open in Notepad directly, or open existing file_path."""
+    from backend.study_guide_service import open_in_notepad, create_and_open_document
+    if req.file_path and os.path.exists(req.file_path):
+        res = open_in_notepad(req.file_path)
+    else:
+        res = create_and_open_document(title=req.title or "Document", content=req.content or "", app=req.app or "notepad")
+    return res
+
+@app.post("/api/document/save-to-desktop")
+async def save_document_to_desktop_endpoint(req: DocumentActionRequest):
+    """Save text or markdown content directly to the user's Desktop directory."""
+    from backend.study_guide_service import save_to_desktop
+    res = save_to_desktop(title=req.title or "Document", content=req.content or "")
+    return res
+
+class StudyGuideRequest(BaseModel):
+    topic: str = "Penetration Testing"
+    marks: Optional[int] = 16
+    subject: Optional[str] = None
+    auto_open_notepad: Optional[bool] = False
+
+@app.post("/api/study-guide/generate")
+async def generate_study_guide_endpoint(req: StudyGuideRequest):
+    """Generate university-grade 16-mark study guide with optional Notepad creation."""
+    from backend.study_guide_service import generate_generic_study_guide, create_and_open_document
+    guide = generate_generic_study_guide(topic=req.topic, marks=req.marks or 16, subject=req.subject)
+    doc_res = None
+    if req.auto_open_notepad:
+        doc_res = create_and_open_document(title=guide["title"], content=guide["content"])
+    return {
+        "success": True,
+        "study_guide": guide,
+        "document_status": doc_res
     }
 
 
@@ -2208,6 +2512,122 @@ def _canonical_tool_key(name: str, args: dict) -> str:
         return f"{t_name}:{json.dumps(t_args, sort_keys=True)}"
     except Exception:
         return f"{t_name}:{str(t_args)}"
+
+def format_mail_voice_briefing(res: Any, user_text: str = "", system_lang: str = "") -> str:
+    """Format an inbox result into a natural, executive voice briefing in Tamil or English."""
+    if not isinstance(res, dict):
+        return str(res)
+    
+    is_tamil = any("\u0b80" <= c <= "\u0bff" for c in (user_text or "")) or any(
+        k in (user_text or "").lower() for k in [
+            "vandhurukka", "vandhucha", "irukka", "edhachu", "yedhavadhu", "edhavadhu",
+            "edhavathu", "enna", "paaru", "pannu", "sollu", "machan", "sir", "kadasia",
+            "last", "latest", "manikku"
+        ]
+    ) or "tamil" in (system_lang or "").lower() or "ta-in" in (system_lang or "").lower()
+
+    # 1. Direct pre-formatted voice strings from service methods (e.g. search, bulk triage)
+    if "voice_text_ta" in res or "voice_text_en" in res:
+        return res.get("voice_text_ta") if is_tamil else res.get("voice_text_en", str(res))
+
+    # 2. Cybersecurity Audit Briefing
+    if "threat_level" in res:
+        threat = res.get("threat_level", "AUTHENTIC")
+        reasons = "; ".join(res.get("reasons", []))
+        if is_tamil:
+            if threat == "PHISHING_THREAT":
+                return f"Sir, எச்சரிக்கை! இந்த மெயில் ஒரு ஃபிஷிங் போலி மெயில் ({reasons}). எந்த லிங்க்கையும் கிளிக் பண்ணாதீங்க!"
+            elif threat == "SUSPICIOUS":
+                return f"Sir, இந்த மெயிலில் சில சந்தேகத்திற்குரிய விபரங்கள் இருக்கு ({reasons}). எச்சரிக்கையுடன் இருங்கள்."
+            return "Sir, இந்த மெயில் அனைத்து பாதுகாப்பு சோதனைகளிலும் தேர்ச்சி பெற்றுவிட்டது, பாதுகாப்பானது."
+        else:
+            if threat == "PHISHING_THREAT":
+                return f"Warning Sir! This email is flagged as a phishing threat due to {reasons}. Do not click any links!"
+            elif threat == "SUSPICIOUS":
+                return f"Sir, this email looks suspicious: {reasons}. Proceed with caution."
+            return "Sir, this email passed all cryptographic authentication checks and is verified authentic."
+
+    # 3. Calendar & Deadline Extraction Briefing
+    if "has_event" in res:
+        if res.get("has_event"):
+            ev_title = res.get("title", "Event")
+            ev_date = res.get("date_str", "")
+            ev_time = res.get("time_str", "")
+            time_part = f" at {ev_time}" if ev_time else ""
+            if is_tamil:
+                return f"Sir, '{ev_title[:45]}' பத்தி ஒரு முக்கிய டெட்லைன் இருக்கு: {ev_date}{time_part}. இதை காலண்டர்ல சேர்க்கட்டுமா?"
+            return f"Sir, detected an event: '{ev_title[:45]}' on {ev_date}{time_part}. Would you like me to add it to your calendar?"
+        else:
+            if is_tamil:
+                return "Sir, இந்த மெயில்ல எந்த குறிப்பிட்ட டெட்லைனோ காலண்டர் நிகழ்வோ இல்லை."
+            return "Sir, no specific deadline or calendar event was detected in this email."
+
+    # 4. Email Archive Briefing
+    if res.get("status") == "archived":
+        return "மெயிலை archive பண்ணிட்டேன் Sir." if is_tamil else "Email archived successfully, Sir."
+
+    if "local_time" in res:
+        sender = res.get("sender_name") or "Unknown"
+        subj = (res.get("subject") or "").strip()
+        date_str = res.get("date_str") or ""
+        time_str = res.get("local_time") or date_str
+        
+        # Calculate human-friendly period in Tamil (காலை / மதியம் / மாலை / இரவு)
+        t_clean = time_str.lstrip("0") if time_str else date_str
+        period = ""
+        if "PM" in (time_str or "").upper():
+            try:
+                hr = int(time_str.split(":")[0])
+                if hr == 12 or hr < 4:
+                    period = "மதியம் "
+                elif 4 <= hr < 7:
+                    period = "மாலை "
+                else:
+                    period = "இரவு "
+            except Exception:
+                period = ""
+        elif "AM" in (time_str or "").upper():
+            period = "காலை "
+
+        is_time_query = any(k in (user_text or "").lower() for k in ["manikku", "time", "eppo", "when", "மணிக்கு", "நேரம்", "எத்தன", "எத்தனை"])
+        if is_tamil:
+            if is_time_query:
+                return f"Sir, அந்த மெயில் {period}{t_clean} மணிக்கு ({date_str}) வந்திருக்கு Sir."
+            return f"Sir, கடைசியா வந்த மெயில் {sender}-ல இருந்து '{subj[:45]}' பத்தி வந்துருக்கு. அது {period}{t_clean} மணிக்கு வந்திருக்கு Sir."
+        else:
+            if is_time_query:
+                return f"Sir, that email was received at {time_str} ({date_str} IST)."
+            return f"Sir, your latest email is from {sender} regarding '{subj[:45]}', received at {date_str} IST."
+
+    urgent_total = res.get("urgent_total", 0)
+    unread_total = res.get("unread_total", 0)
+    briefing = res.get("voice_briefing") or ""
+    messages = res.get("messages", [])
+
+    top_urgent = None
+    if messages:
+        top_urgent = next((m for m in messages if m.get("urgency") == "urgent"), messages[0])
+
+    if is_tamil:
+        if urgent_total > 0 and top_urgent:
+            s_name = top_urgent.get("sender_name") or "அனுப்புனர்"
+            subj = (top_urgent.get("subject") or "").strip()
+            if len(subj) > 50:
+                subj = subj[:47] + "..."
+            return f"Sir, உங்க மெயில்ல {urgent_total} urgent alerts இருக்கு. {s_name}-கிட்ட இருந்து '{subj}' பத்தி வந்துருக்கு. மத்தவை எல்லாம் promotional மெயில்ஸ் தான் Sir."
+        elif unread_total > 0:
+            return f"Sir, urgent மெயில்ஸ் எதுவும் இல்ல, ஆனா மொத்தம் {unread_total} unread emails இருக்கு."
+        else:
+            return "Sir, உங்க மெயில்ல புதுசா எந்த முக்கியமான மெயிலும் வரல. எல்லாமே கிளியரா இருக்கு."
+    else:
+        if briefing:
+            return briefing
+        if urgent_total > 0 and top_urgent:
+            return f"Sir, you have {urgent_total} urgent email(s) that require attention. One from {top_urgent.get('sender_name')} regarding '{top_urgent.get('subject')}'. Other messages are low priority."
+        elif unread_total > 0:
+            return f"No urgent emails, Sir. You have {unread_total} unread messages in your inbox."
+        else:
+            return "Your inbox is all clear, Sir. No new unread or urgent emails."
 
 async def dispatch_tool_via_agent_cluster(name: str, args: dict, user_id: Optional[str] = None):
     """Route tool execution to target specialized microservice agent with server-owned user identity enforcement.
@@ -2404,38 +2824,36 @@ async def ws(websocket: WebSocket):
 
     await websocket.accept()
 
-    global active_live_holder
-    if active_live_holder["lock"] is None:
-        active_live_holder["lock"] = asyncio.Lock()
-
-    async with active_live_holder["lock"]:
-        if active_live_holder["ws"] and active_live_holder["ws"] != websocket:
-            old_ws = active_live_holder["ws"]
-            log.info("Closing previous active WebSocket to prevent Live API concurrency conflicts.")
-            try:
-                await old_ws.close(code=1000, reason="Replaced by new connection")
-            except Exception:
-                pass
-            active_connections.discard(old_ws)
-        if active_live_holder["session_ctx"]:
-            old_ctx = active_live_holder["session_ctx"]
-            log.info("Closing previous Gemini Live session context.")
-            try:
-                await old_ctx.__aexit__(None, None, None)
-            except Exception:
-                pass
-            active_live_holder["session_ctx"] = None
-
-        active_live_holder["ws"] = websocket
+    previous_socket = active_voice_by_user.get(active_user_id)
+    active_voice_by_user[active_user_id] = websocket
+    if previous_socket is not None:
+        try:
+            await previous_socket.close(code=1000, reason="Replaced by new connection")
+        except Exception:
+            pass
 
     active_connections.add(websocket)
     if session_token:
         session_active_websockets.setdefault(session_token, set()).add(websocket)
 
-    lang_code = websocket.query_params.get("lang", "auto")
-    lang_name = LANGUAGE_MAP.get(lang_code, "Auto-Detect")
+    lang_code = (websocket.query_params.get("lang") or "auto").strip()
+    lang_name = LANGUAGE_MAP.get(lang_code) or LANGUAGE_MAP.get(lang_code.lower())
+    if not lang_name:
+        for k, v in LANGUAGE_MAP.items():
+            if k.lower() == lang_code.lower():
+                lang_name = v
+                break
+    if not lang_name:
+        if "tamil" in lang_code.lower() or "ta" in lang_code.lower():
+            lang_name = "Tamil"
+        elif "telugu" in lang_code.lower() or "te" in lang_code.lower():
+            lang_name = "Telugu"
+        elif "hindi" in lang_code.lower() or "hi" in lang_code.lower():
+            lang_name = "Hindi"
+        else:
+            lang_name = "Auto-Detect"
 
-    requested_engine = websocket.query_params.get("engine", "ollama").lower()
+    requested_engine = websocket.query_params.get("engine", "gemini").lower()
 
     session_ctx = None
     session = None
@@ -2455,7 +2873,6 @@ async def ws(websocket: WebSocket):
                 session_ctx = client.aio.live.connect(model=m, config=cfg)
                 session = await session_ctx.__aenter__()
                 connected_model = m
-                active_live_holder["session_ctx"] = session_ctx
                 log.info("Live session open with %s for user '%s'", m, active_user_id)
                 break
             except Exception as ce:
@@ -2476,6 +2893,13 @@ async def ws(websocket: WebSocket):
             "model": "llama3.2:latest" if not session else connected_model,
             "privacy": "local_offline" if not session else "cloud_gemini"
         }))
+        # Immediate zero-latency telemetry burst on connection
+        from backend.hardware_service import get_realtime_system_metrics
+        init_metrics = get_realtime_system_metrics()
+        await websocket.send_text(json.dumps({
+            "type": "telemetry_metrics",
+            **init_metrics
+        }))
     except Exception:
         pass
 
@@ -2483,9 +2907,11 @@ async def ws(websocket: WebSocket):
         # Per-turn transcript buffers for zero-latency audio streaming without blocking on disk commits
             turn_user_text_chunks: list[str] = []
             turn_friday_text_chunks: list[str] = []
+            turn_streamed_friday_texts: set[str] = set()
             is_model_speaking: bool = False
             turn_interrupted: bool = False
             turn_fast_tool_executed: bool = False
+            turn_is_undirected: bool = False
             server_barge_counter: int = 0
             generation_completed_for_turn: bool = False
             turn_audio_bytes_sent: int = 0
@@ -2517,15 +2943,192 @@ async def ws(websocket: WebSocket):
                     except Exception as me:
                         log.warning(f"Error persisting {role} turn to memory: {me}")
 
+            text_generation = None
+            text_generation_cancel = None
+
+            async def cancel_text_generation():
+                nonlocal text_generation, text_generation_cancel
+                if text_generation is None:
+                    return
+                text_generation_cancel.set()
+                text_generation.cancel()
+                try:
+                    await asyncio.gather(text_generation, return_exceptions=True)
+                finally:
+                    text_generation = text_generation_cancel = None
+
+            async def run_text_generation(u_text, cancelled):
+                nonlocal is_model_speaking
+                try:
+                    async with asyncio.timeout(OLLAMA_VOICE_DEADLINE_SECONDS):
+                        await stream_text_generation(u_text, cancelled)
+                except TimeoutError:
+                    cancelled.set()
+                    await websocket.send_json({"type": "error", "message": "Local model response timed out."})
+                    await websocket.send_json({"type": "turn_complete"})
+                except Exception:
+                    log.exception("Ollama text generation failed")
+                finally:
+                    is_model_speaking = False
+
+            async def stream_text_generation(u_text, cancelled):
+                nonlocal is_model_speaking
+                is_model_speaking = True
+                await websocket.send_text(json.dumps({"type": "speaking_started"}))
+                accumulated_friday_text = []
+                clause_buf = ""
+                from backend.local_tts_service import tts_engine
+                active_role = global_biometrics_service.current_identity.get("role", "master")
+
+                ollama_queue = asyncio.Queue()
+                loop = asyncio.get_running_loop()
+
+                def publish(event):
+                    if not cancelled.is_set():
+                        ollama_queue.put_nowait(event)
+
+                def _stream_text_ollama():
+                    stream = None
+                    try:
+                        stream = stream_chat_with_ollama(
+                            u_text,
+                            model_name="llama3.2:latest",
+                            system_lang=lang_name,
+                            user_id=active_user_id,
+                            user_role=active_role,
+                            cancelled=cancelled,
+                            request_timeout=OLLAMA_VOICE_IO_TIMEOUT_SECONDS,
+                            can_start_tool=(lambda: session_mgr.validate_session(session_token))
+                            if is_valid_session else None,
+                        )
+                        while not cancelled.is_set():
+                            try:
+                                event = next(stream)
+                            except StopIteration:
+                                break
+                            if not cancelled.is_set():
+                                loop.call_soon_threadsafe(publish, event)
+                    except Exception as ex_o:
+                        if not cancelled.is_set():
+                            log.warning("Ollama text stream error: %s", ex_o)
+                    finally:
+                        try:
+                            close = getattr(stream, "close", None)
+                            if close is not None:
+                                close()
+                        finally:
+                            ollama_voice_slots.release()
+                            if not cancelled.is_set():
+                                loop.call_soon_threadsafe(publish, None)
+
+                if not ollama_voice_slots.acquire(blocking=False):
+                    await websocket.send_json({"type": "error", "message": "Local model is busy. Try again shortly."})
+                    await websocket.send_json({"type": "turn_complete"})
+                    return
+                asyncio.create_task(asyncio.to_thread(_stream_text_ollama))
+
+                while True:
+                    event = await ollama_queue.get()
+                    if event is None or cancelled.is_set():
+                        break
+                    e_type = event.get("type")
+                    if e_type == "token":
+                        tok = event.get("text", "")
+                        accumulated_friday_text.append(tok)
+                        clause_buf += tok
+                        await websocket.send_text(json.dumps({
+                            "type": "transcript",
+                            "role": "friday",
+                            "text": tok
+                        }))
+                        if re.search(r'[.!?\n]\s*$', clause_buf) and len(clause_buf.strip()) >= 15:
+                            c_clean = re.sub(r"[*_#`\[\]]", "", clause_buf).strip()
+                            clause_buf = ""
+                            if c_clean and not cancelled.is_set():
+                                c_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, c_clean)
+                                if c_pcm and not cancelled.is_set():
+                                    await websocket.send_bytes(c_pcm)
+                    elif e_type == "error":
+                        await websocket.send_json({"type": "error", "message": "Local model request failed."})
+                        await websocket.send_json({"type": "turn_complete"})
+                        return
+                    elif e_type == "tool_done":
+                        _cmd = event.get("play")
+                        if _cmd:
+                            await websocket.send_text(json.dumps({"type": "play", **_cmd}))
+
+                if clause_buf.strip() and not cancelled.is_set():
+                    c_clean = re.sub(r"[*_#`\[\]]", "", clause_buf).strip()
+                    if c_clean:
+                        c_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, c_clean)
+                        if c_pcm and not cancelled.is_set():
+                            await websocket.send_bytes(c_pcm)
+
+                full_reply = "".join(accumulated_friday_text).strip()
+                if full_reply and not cancelled.is_set():
+                    memory.add_turn("friday", full_reply, user_id=active_user_id)
+                elif not accumulated_friday_text and not cancelled.is_set():
+                    # Instant contextual response for greetings and system queries
+                    u_lower = (u_text or "").strip().lower()
+                    if any(g in u_lower for g in ("good morning", "morning", "காலை வணக்கம்", "குட் மார்னிங்")):
+                        g_ta = [
+                            "காலை வணக்கம் Sir! நல்ல நாளா அமையட்டும்.",
+                            "ஹே Sir! இனிய காலை வணக்கம்!",
+                            "காலை வணக்கம் Sir! ஒரு புத்துணர்ச்சியான நாளா அமைய வாழ்த்துகள்."
+                        ]
+                        g_en = [
+                            "Good morning, Sir! Hope you have a great day ahead.",
+                            "Morning, Bharath! Great to see you.",
+                            "Good morning! Ready for today, Sir."
+                        ]
+                        fallback_text = random.choice(g_ta) if any(t in u_lower for t in ("காலை", "குட்")) else random.choice(g_en)
+                    elif any(h in u_lower for h in ("hmm", "hmmm", "ஹ்ம்ம்", "ம்ம்")):
+                        fallback_text = "கேக்குது Sir, சொல்லுங்க." if any(t in u_lower for t in ("ஹ்ம்", "ம்")) else "Listening, Sir. Take your time."
+                    elif any(g in u_lower for g in ("hi", "hii", "hello", "hey", "namaste", "vanakkam", "வணக்கம்")):
+                        h_ta = [
+                            "வணக்கம் Sir! சொல்லுங்க, என்ன விசேஷம்?",
+                            "ஹே Sir! வணக்கம்!",
+                            "வணக்கம் Sir! நல்ல நாளா அமையட்டும்."
+                        ]
+                        h_en = [
+                            "Hello, Sir! Great to see you.",
+                            "Hey Sir! Ready when you are.",
+                            "Hello Bharath! How are things?"
+                        ]
+                        fallback_text = random.choice(h_ta) if any(t in u_lower for t in ("வணக்கம்", "வண")) else random.choice(h_en)
+                    elif any(k in u_lower for k in ("friend", "nanban", "நண்பன்")):
+                        fallback_text = "அப்படியா Sir! உங்க நண்பருக்கு என் அன்பான வணக்கங்கள்!"
+                    elif any(q in u_lower for q in ("who are you", "what are you")):
+                        fallback_text = "I am Friday, your offline personal AI voice assistant running locally on your workstation."
+                    else:
+                        fallback_text = "I'm right here, Sir. All local background systems are active."
+
+                    await websocket.send_text(json.dumps({
+                        "type": "transcript",
+                        "role": "friday",
+                        "text": fallback_text
+                    }))
+                    c_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, fallback_text)
+                    if c_pcm and not cancelled.is_set():
+                        await websocket.send_bytes(c_pcm)
+                    memory.add_turn("friday", fallback_text, user_id=active_user_id)
+
+                await websocket.send_text(json.dumps({"type": "turn_complete"}))
+
             async def upstream():
                 nonlocal is_model_speaking, turn_interrupted, turn_fast_tool_executed, server_barge_counter, generation_completed_for_turn, drain_fallback_task
+                nonlocal text_generation, text_generation_cancel
                 chunk_counter = 0
+                screen_vision_active_session = False
 
                 # Stateful offline voice audio buffer & VAD accumulator
+                import collections
                 offline_audio_buffer = bytearray()
                 offline_silence_frames = 0
                 offline_speech_active = False
                 offline_consecutive_speech = 0
+                offline_pre_roll = collections.deque(maxlen=4)
+                live_speech_ring_buffer = collections.deque(maxlen=40)
 
                 async def handle_offline_speech_turn(audio_bytes: bytes):
                     nonlocal is_model_speaking, turn_interrupted
@@ -2600,6 +3203,9 @@ async def ws(websocket: WebSocket):
                                 "args": t_args
                             }))
                             cmd, res_out = await dispatch_tool_via_agent_cluster(t_name, t_args, user_id=active_user_id)
+                            spoken_ack = t_ack
+                            if t_name in ("check_important_emails", "get_email_summary", "get_latest_email", "search_emails", "bulk_triage_promotional", "security_audit_email", "extract_deadlines_and_events", "archive_email"):
+                                spoken_ack = format_mail_voice_briefing(res_out, user_text=transcript)
                             await websocket.send_text(json.dumps({
                                 "type": "task_progress",
                                 "tool": t_name,
@@ -2609,18 +3215,18 @@ async def ws(websocket: WebSocket):
                             await websocket.send_text(json.dumps({
                                 "type": "transcript",
                                 "role": "friday",
-                                "text": t_ack
+                                "text": spoken_ack
                             }))
                             if cmd:
                                 await websocket.send_text(json.dumps({"type": "play", **cmd}))
-                            memory.add_turn("friday", t_ack, user_id=active_user_id)
+                            memory.add_turn("friday", spoken_ack, user_id=active_user_id)
 
                             # Synthesize voice acknowledgment offline with Kokoro-82M
                             is_model_speaking = True
                             turn_interrupted = False
                             await websocket.send_text(json.dumps({"type": "speaking_started"}))
                             from backend.local_tts_service import tts_engine
-                            ack_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, t_ack)
+                            ack_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, spoken_ack)
                             if ack_pcm and not turn_interrupted:
                                 await websocket.send_bytes(ack_pcm)
                             await websocket.send_text(json.dumps({"type": "turn_complete"}))
@@ -2715,7 +3321,13 @@ async def ws(websocket: WebSocket):
                     if msg.get("type") == "websocket.disconnect":
                         log.info("upstream: browser disconnected")
                         return
+                    if is_valid_session and not session_mgr.validate_session(session_token):
+                        await websocket.close(code=4001, reason="Session Revoked or Expired")
+                        return
                     raw = msg.get("bytes")
+                    if raw and len(raw) % 2:
+                        # PCM16 samples must contain two bytes.
+                        continue
                     if raw:
                         chunk_counter += 1
                         try:
@@ -2728,40 +3340,20 @@ async def ws(websocket: WebSocket):
 
                         # SERVER-SIDE ACOUSTIC SHIELD & ANTI-TRANSIENT HARMONIC BARGE-IN:
                         # While Friday is speaking (is_model_speaking == True):
-                        # 1. Reject explosive acoustic transients (table tapping, mechanical clicks, claps, outside sound)
-                        # 2. Shield Gemini Live from speaker acoustic bleed (RMS ~0.04 to 0.12)
-                        # 3. Only verified loud human voice (RMS >= 0.16) triggers intentional Voice Barge-In
+                        # Shield Gemini Live and local TTS from speaker acoustic bleed while Friday is speaking
                         if is_model_speaking and not turn_interrupted:
-                            analysis = global_acoustic_filter.analyze_frame(raw, min_rms=0.15)
-                            if analysis.get("is_transient") or analysis.get("is_table_tap"):
-                                log.info("🛡️ [Acoustic Shield]: Transient noise suppressed (%s, Crest: %.1f). Friday continues speaking uninterrupted.",
-                                         analysis.get("classification"), analysis.get("crest_factor", 0.0))
-                                server_barge_counter = 0
-                                continue
-
-                            if analysis.get("is_voice") and analysis.get("rms", 0.0) >= 0.16:
-                                server_barge_counter += 1
-                                if server_barge_counter >= 6:
-                                    log.info("🚨 [Server Acoustic Voice Barge-In]: Verified intentional human speech confirmed (RMS: %.3f, Pitch Autocorr: %.2f, Pitch: %.1fHz, frames: %d). Halting model output!",
-                                             analysis.get("rms", 0.0), analysis.get("pitch_autocorr", 0.0), analysis.get("pitch_hz", 0.0), server_barge_counter)
-                                    is_model_speaking = False
-                                    turn_interrupted = True
-                                    server_barge_counter = 0
-                                    try:
-                                        await websocket.send_text(json.dumps({"type": "interrupted"}))
-                                    except Exception:
-                                        pass
-                                    if not session:
-                                        offline_audio_buffer.clear()
-                                        offline_audio_buffer.extend(raw)
-                                        offline_speech_active = True
-                                        offline_silence_frames = 0
-                                else:
-                                    # Shield upstream from partial barge onset
-                                    continue
+                            # If model generation has completed and user starts speaking with vocal energy (peak > 2800),
+                            # release the acoustic shield immediately so the start of user speech is not dropped!
+                            if generation_completed_for_turn and peak > 2800:
+                                log.info("⚡ [Acoustic Shield Barge-in] Human vocal onset detected (Peak: %d) during playback tail. Releasing shield.", peak)
+                                is_model_speaking = False
+                                generation_completed_for_turn = False
+                                if drain_fallback_task and not drain_fallback_task.done():
+                                    drain_fallback_task.cancel()
+                                    drain_fallback_task = None
                             else:
                                 server_barge_counter = 0
-                                # Speaker bleed or ambient noise while Friday speaks — DO NOT forward to Gemini Live!
+                                # Speaker bleed while Friday speaks — DO NOT forward to Gemini Live!
                                 continue
                         else:
                             server_barge_counter = 0
@@ -2771,6 +3363,16 @@ async def ws(websocket: WebSocket):
                         elif chunk_counter % 150 == 1:
                             log.info("🎤 [Microphone Ambient] Frame %d (%dB) | Peak: %d (%.1f%%)", chunk_counter, len(raw), peak, (peak / 32768.0) * 100)
 
+                        if peak > 1500:
+                            live_speech_ring_buffer.append(raw)
+                            # Non-blocking async thread execution: verify voice biometrics without stalling the asyncio loop
+                            if len(live_speech_ring_buffer) >= 12 and chunk_counter % 25 == 0:
+                                try:
+                                    buf_bytes = b"".join(live_speech_ring_buffer)
+                                    asyncio.create_task(asyncio.to_thread(global_biometrics_service.verify_voice_speaker, buf_bytes))
+                                except Exception:
+                                    pass
+
                         if session:
                             try:
                                 await session.send_realtime_input(
@@ -2779,11 +3381,18 @@ async def ws(websocket: WebSocket):
                                 log.warning(f"Error sending realtime audio input upstream: {e}")
                         else:
                             # Local Ollama / Offline Privacy Mode Voice Pipeline:
-                            analysis = global_acoustic_filter.analyze_frame(raw, min_rms=0.028)
-                            if analysis.get("is_voice"):
+                            offline_pre_roll.append(raw)
+                            analysis = global_acoustic_filter.analyze_frame(raw, min_rms=0.012)
+                            is_impulse = analysis.get("is_transient") or analysis.get("is_table_tap")
+                            is_vocal = (not is_impulse) and (analysis.get("is_voice") or analysis.get("rms", 0.0) >= 0.014 or peak >= 450)
+
+                            if is_vocal:
                                 offline_consecutive_speech += 1
-                                if offline_consecutive_speech >= 2:
-                                    offline_speech_active = True
+                                if offline_consecutive_speech >= 2 or offline_speech_active:
+                                    if not offline_speech_active:
+                                        # Pre-roll ring buffer recovers onset consonants (e.g. 'F' in 'Friday')
+                                        offline_audio_buffer.extend(b"".join(offline_pre_roll))
+                                        offline_speech_active = True
                                     offline_silence_frames = 0
                                     offline_audio_buffer.extend(raw)
                             else:
@@ -2791,7 +3400,7 @@ async def ws(websocket: WebSocket):
                                 if offline_speech_active:
                                     offline_silence_frames += 1
                                     offline_audio_buffer.extend(raw)
-                                    if offline_silence_frames >= 20 or len(offline_audio_buffer) >= 16000 * 2 * 12:
+                                    if offline_silence_frames >= 14 or len(offline_audio_buffer) >= 16000 * 2 * 12:
                                         audio_to_process = bytes(offline_audio_buffer)
                                         offline_audio_buffer.clear()
                                         offline_speech_active = False
@@ -2802,6 +3411,7 @@ async def ws(websocket: WebSocket):
                         try:
                             data = json.loads(text_msg)
                             if data.get("type") == "interrupted":
+                                await cancel_text_generation()
                                 log.info("User barge-in: client requested interruption.")
                                 is_model_speaking = False
                                 turn_interrupted = True
@@ -2834,15 +3444,37 @@ async def ws(websocket: WebSocket):
                                         offline_speech_active = False
                                         offline_silence_frames = 0
                                         asyncio.create_task(handle_offline_speech_turn(audio_to_process))
+                            elif data.get("type") == "set_volume":
+                                v_val = data.get("volume", 50)
+                                new_vol = change_system_volume("set_volume", v_val)
+                                await websocket.send_text(json.dumps({
+                                    "type": "volume_status",
+                                    "volume": new_vol,
+                                    "muted": False
+                                }))
+                            elif data.get("type") == "set_brightness":
+                                b_val = data.get("level", 50)
+                                b_res = set_brightness(level=b_val, action="set_brightness")
+                                await websocket.send_text(json.dumps({
+                                    "type": "brightness_status",
+                                    "brightness": b_res.get("brightness", b_val)
+                                }))
                             elif data.get("type") == "video_frame" and data.get("data"):
+                                f_source = data.get("source", "screen")
+                                if f_source == "screen":
+                                    screen_vision_active_session = True
                                 try:
-                                    from backend.vision_service import update_latest_webcam_frame
-                                    update_latest_webcam_frame(data["data"])
+                                    if f_source == "webcam":
+                                        from backend.vision_service import update_latest_webcam_frame
+                                        update_latest_webcam_frame(data["data"])
+                                    else:
+                                        from backend.vision_service import update_latest_screen_frame
+                                        update_latest_screen_frame(data["data"])
                                 except Exception:
                                     pass
 
-                                # Throttled biometric verification for live webcam frames
-                                if data.get("source") == "webcam" and chunk_counter % 8 == 0:
+                                # Throttled biometric verification for live webcam frames only
+                                if f_source == "webcam" and chunk_counter % 8 == 0:
                                     try:
                                         bio_res = global_biometrics_service.verify_face_b64(data["data"])
                                         await websocket.send_text(json.dumps({
@@ -2852,7 +3484,9 @@ async def ws(websocket: WebSocket):
                                     except Exception:
                                         pass
 
-                                if session:
+                                # When screen vision is active, prioritize screen frames and suppress webcam pollution
+                                should_send_to_gemini = (f_source == "screen") or (f_source == "webcam" and not screen_vision_active_session)
+                                if session and should_send_to_gemini:
                                     try:
                                         import base64
                                         frame_raw = base64.b64decode(data["data"])
@@ -2876,7 +3510,8 @@ async def ws(websocket: WebSocket):
                                     "result": bio_res
                                 }))
 
-                                if session:
+                                # Forward face frames to Gemini Live only if screen vision is not active
+                                if session and not screen_vision_active_session:
                                     try:
                                         import base64
                                         frame_raw = base64.b64decode(data["data"])
@@ -2887,8 +3522,16 @@ async def ws(websocket: WebSocket):
                                         log.warning(f"Error sending webcam frame to Gemini Live: {e_vid}")
                             elif data.get("type") == "toggle_vision":
                                 v_active = bool(data.get("active", False))
+                                screen_vision_active_session = v_active
                                 await websocket.send_text(json.dumps({"type": "vision_status", "active": v_active}))
+                                if not v_active:
+                                    try:
+                                        from backend.system_service import check_and_trigger_conditional_shutdown
+                                        check_and_trigger_conditional_shutdown("vision_complete")
+                                    except Exception:
+                                        pass
                             elif data.get("type") == "text" and data.get("text"):
+                                await cancel_text_generation()
                                 u_text = data["text"].strip()
 
                                 # Affective Emotion & Dynamic Empathy Tracking
@@ -2899,6 +3542,8 @@ async def ws(websocket: WebSocket):
                                     log.debug(f"Emotion update: {e_em}")
 
                                 # Note: Typed text from UI prompt bar is deliberate user input - never filter as ambient!
+                                from backend.directed_speech_filter import directed_speech_filter
+                                directed_speech_filter.record_directed_interaction()
                                 memory.add_turn("user", u_text, user_id=active_user_id)
                                 await websocket.send_text(json.dumps({"type": "transcript", "role": "user", "text": u_text}))
 
@@ -2918,6 +3563,16 @@ async def ws(websocket: WebSocket):
                                         }))
                                         continue
 
+                                    if session:
+                                        # When Live session is active, route prompt directly into Gemini Live
+                                        # to preserve 100% voice consistency (Aoede) and avoid voice switching
+                                        parts = [types.Part.from_text(text=u_text)]
+                                        await session.send_client_content(
+                                            turns=[types.Content(role="user", parts=parts)],
+                                            turn_complete=True
+                                        )
+                                        continue
+
                                     await websocket.send_text(json.dumps({
                                         "type": "task_progress",
                                         "tool": t_name,
@@ -2925,6 +3580,9 @@ async def ws(websocket: WebSocket):
                                         "args": t_args
                                     }))
                                     cmd, res_out = await dispatch_tool_via_agent_cluster(t_name, t_args, user_id=active_user_id)
+                                    spoken_ack = t_ack
+                                    if t_name in ("check_important_emails", "get_email_summary", "get_latest_email", "search_emails", "bulk_triage_promotional", "security_audit_email", "extract_deadlines_and_events", "archive_email"):
+                                        spoken_ack = format_mail_voice_briefing(res_out, user_text=u_text)
                                     await websocket.send_text(json.dumps({
                                         "type": "task_progress",
                                         "tool": t_name,
@@ -2934,25 +3592,36 @@ async def ws(websocket: WebSocket):
                                     await websocket.send_text(json.dumps({
                                         "type": "transcript",
                                         "role": "friday",
-                                        "text": t_ack
+                                        "text": spoken_ack
                                     }))
                                     if cmd:
                                         if cmd.get("action") == "start_vision":
                                             await websocket.send_text(json.dumps({"type": "vision_status", "active": True}))
                                         elif cmd.get("action") == "stop_vision":
                                             await websocket.send_text(json.dumps({"type": "vision_status", "active": False}))
+                                        elif cmd.get("action") == "open_camera":
+                                            await websocket.send_text(json.dumps({"type": "camera_status", "active": True}))
+                                        elif cmd.get("action") == "close_camera":
+                                            await websocket.send_text(json.dumps({"type": "camera_status", "active": False}))
+                                        elif cmd.get("action") == "github_analysis_screen":
+                                            await websocket.send_text(json.dumps({
+                                                "type": "github_analysis_screen",
+                                                "data": cmd.get("data", {})
+                                            }))
                                         await websocket.send_text(json.dumps({"type": "play", **cmd}))
-                                    memory.add_turn("friday", t_ack, user_id=active_user_id)
+                                    memory.add_turn("friday", spoken_ack, user_id=active_user_id)
 
-                                    # Synthesize voice acknowledgment offline with Kokoro-82M
-                                    is_model_speaking = True
-                                    turn_interrupted = False
-                                    await websocket.send_text(json.dumps({"type": "speaking_started"}))
-                                    from backend.local_tts_service import tts_engine
-                                    ack_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, t_ack)
-                                    if ack_pcm and not turn_interrupted:
-                                        await websocket.send_bytes(ack_pcm)
-                                    await websocket.send_text(json.dumps({"type": "turn_complete"}))
+                                    # Synthesize voice acknowledgment offline with Local Neural TTS ONLY when session is not active
+                                    # to prevent jarring voice switches between Gemini Live (Aoede) and local TTS
+                                    if not session:
+                                        is_model_speaking = True
+                                        turn_interrupted = False
+                                        await websocket.send_text(json.dumps({"type": "speaking_started"}))
+                                        from backend.local_tts_service import tts_engine
+                                        ack_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, spoken_ack)
+                                        if ack_pcm and not turn_interrupted:
+                                            await websocket.send_bytes(ack_pcm)
+                                        await websocket.send_text(json.dumps({"type": "turn_complete"}))
                                     continue
 
                                 parts = [types.Part.from_text(text=u_text)]
@@ -2987,72 +3656,26 @@ async def ws(websocket: WebSocket):
                                         turn_complete=True
                                     )
                                 else:
-                                    await websocket.send_text(json.dumps({"type": "speaking_started"}))
-                                    accumulated_friday_text = []
-                                    clause_buf = ""
-                                    from backend.local_tts_service import tts_engine
-                                    active_role = global_biometrics_service.current_identity.get("role", "master")
-                                    for event in stream_chat_with_ollama(u_text, system_lang=lang_name, user_id=active_user_id, user_role=active_role):
-                                        e_type = event.get("type")
-                                        if e_type == "token":
-                                            tok = event.get("text", "")
-                                            accumulated_friday_text.append(tok)
-                                            clause_buf += tok
-                                            await websocket.send_text(json.dumps({
-                                                "type": "transcript",
-                                                "role": "friday",
-                                                "text": tok
-                                            }))
-                                            if re.search(r'[.!?\n]\s*$', clause_buf) and len(clause_buf.strip()) >= 15:
-                                                c_clean = re.sub(r"[*_#`\[\]]", "", clause_buf).strip()
-                                                clause_buf = ""
-                                                if c_clean:
-                                                    c_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, c_clean)
-                                                    if c_pcm:
-                                                        await websocket.send_bytes(c_pcm)
-                                        elif e_type == "tool_done":
-                                            _cmd = event.get("play")
-                                            if _cmd:
-                                                await websocket.send_text(json.dumps({"type": "play", **_cmd}))
-
-                                    if clause_buf.strip():
-                                        c_clean = re.sub(r"[*_#`\[\]]", "", clause_buf).strip()
-                                        if c_clean:
-                                            c_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, c_clean)
-                                            if c_pcm:
-                                                await websocket.send_bytes(c_pcm)
-
-                                    full_reply = "".join(accumulated_friday_text).strip()
-                                    if full_reply:
-                                        memory.add_turn("friday", full_reply, user_id=active_user_id)
-                                    elif not accumulated_friday_text:
-                                        fallback_text = "I'm right here, Sir. All background systems are active."
-                                        await websocket.send_text(json.dumps({
-                                            "type": "transcript",
-                                            "role": "friday",
-                                            "text": fallback_text
-                                        }))
-                                        c_pcm = await asyncio.to_thread(tts_engine.synthesize_to_pcm16_bytes, fallback_text)
-                                        if c_pcm:
-                                            await websocket.send_bytes(c_pcm)
-                                        memory.add_turn("friday", fallback_text, user_id=active_user_id)
-
-                                    await websocket.send_text(json.dumps({"type": "turn_complete"}))
+                                    text_generation_cancel = Event()
+                                    voice_generation_cancellers[websocket] = cancel_text_generation
+                                    text_generation = asyncio.create_task(
+                                        run_text_generation(u_text, text_generation_cancel)
+                                    )
                         except Exception as e:
                             log.warning(f"Error handling text/video input: {e}")
 
             async def handle(response):
-                nonlocal is_model_speaking, turn_interrupted, turn_fast_tool_executed, generation_completed_for_turn, turn_audio_bytes_sent, drain_fallback_task
+                nonlocal is_model_speaking, turn_interrupted, turn_fast_tool_executed, turn_is_undirected, generation_completed_for_turn, turn_audio_bytes_sent, drain_fallback_task
                 try:
                     sc = getattr(response, "server_content", None)
                     tc = getattr(response, "tool_call", None)
                     if sc is not None:
                         # If server detects interruption, immediately stop playback and clear client audio queue
                         if getattr(sc, "interrupted", None):
-                            if generation_completed_for_turn and not turn_interrupted:
-                                log.info("Gemini Live signaled post-turn echo artifact - protecting client physical playback from premature cut-off.")
+                            if not turn_interrupted:
+                                log.info("Gemini Live signaled echo interruption artifact during speech — shielding Friday from self-interruption.")
                                 return
-                            log.info("Gemini Live signaled turn interruption.")
+                            log.info("User confirmed turn interruption.")
                             is_model_speaking = False
                             turn_interrupted = False
                             generation_completed_for_turn = False
@@ -3060,6 +3683,7 @@ async def ws(websocket: WebSocket):
                             if turn_friday_text_chunks:
                                 asyncio.create_task(asyncio.to_thread(flush_accumulated_turn, "friday", list(turn_friday_text_chunks)))
                                 turn_friday_text_chunks.clear()
+                            turn_streamed_friday_texts.clear()
                             return
 
                         # If user interrupted this turn, discard all residual in-flight chunks until turn completes
@@ -3067,6 +3691,7 @@ async def ws(websocket: WebSocket):
                             if getattr(sc, "turn_complete", False):
                                 is_model_speaking = False
                                 turn_interrupted = False
+                                turn_streamed_friday_texts.clear()
                             return
 
                         mt = getattr(sc, "model_turn", None)
@@ -3075,31 +3700,46 @@ async def ws(websocket: WebSocket):
 
                         # 1. Immediate priority send of 24k voice audio bytes (highest priority, 0ms lag)
                         if mt and getattr(mt, "parts", None):
-                            for part in mt.parts:
-                                if getattr(part, "thought", False):
-                                    # Never stream model internal thoughts or deliberations to audio/transcript
-                                    continue
-                                idata = getattr(part, "inline_data", None)
-                                if idata and getattr(idata, "data", None):
-                                    if not is_model_speaking:
-                                        is_model_speaking = True
-                                        generation_completed_for_turn = False
-                                        turn_audio_bytes_sent = 0
-                                        await websocket.send_text(json.dumps({"type": "speaking_started"}))
-                                    turn_audio_bytes_sent += len(idata.data)
-                                    await websocket.send_bytes(idata.data)  # 24k voice
-                                p_text = getattr(part, "text", None)
-                                if p_text:
-                                    from backend.memory_service import sanitize_dialogue_text
-                                    clean_pt = sanitize_dialogue_text(p_text)
-                                    if clean_pt:
-                                        log.info("🗣️ [Friday Model Part Text]: '%s'", clean_pt)
-                                        turn_friday_text_chunks.append(clean_pt)
-                                        await websocket.send_text(json.dumps({"type": "transcript", "role": "friday", "text": clean_pt}))
+                            if turn_is_undirected:
+                                log.info("🛡️ Suppressing Friday audio output (speech was ambient/external)")
+                            else:
+                                for part in mt.parts:
+                                    if getattr(part, "thought", False):
+                                        # Never stream model internal thoughts or deliberations to audio/transcript
+                                        continue
+                                    idata = getattr(part, "inline_data", None)
+                                    if idata and getattr(idata, "data", None):
+                                        if not is_model_speaking:
+                                            is_model_speaking = True
+                                            generation_completed_for_turn = False
+                                            turn_audio_bytes_sent = 0
+                                            await websocket.send_text(json.dumps({"type": "speaking_started"}))
+                                        turn_audio_bytes_sent += len(idata.data)
+                                        await websocket.send_bytes(idata.data)  # 24k voice
+                                    p_text = getattr(part, "text", None)
+                                    if p_text:
+                                        from backend.memory_service import sanitize_dialogue_text
+                                        clean_pt = sanitize_dialogue_text(p_text)
+                                        if clean_pt:
+                                            # Avoid duplicate or near-identical transcription chunks within the same turn
+                                            norm_pt = re.sub(r"[^\w\u0B80-\u0BFF]", "", clean_pt.lower())
+                                            is_dup = False
+                                            for prev in turn_friday_text_chunks:
+                                                norm_prev = re.sub(r"[^\w\u0B80-\u0BFF]", "", prev.lower())
+                                                if norm_pt and norm_prev and (norm_pt == norm_prev or norm_pt in norm_prev or norm_prev in norm_pt):
+                                                    is_dup = True
+                                                    break
+                                            if not is_dup:
+                                                log.info("🗣️ [Friday Model Part Text]: '%s'", clean_pt)
+                                                turn_friday_text_chunks.append(clean_pt)
+                                                await websocket.send_text(json.dumps({"type": "transcript", "role": "friday", "text": clean_pt}))
+                                            else:
+                                                log.info("🛡️ [Friday Transcript Deduplicated]: suppressed duplicate part text '%s'", clean_pt)
 
                         # If model has started producing output, user's input turn is complete
                         if mt and turn_user_text_chunks:
-                            asyncio.create_task(asyncio.to_thread(flush_accumulated_turn, "user", list(turn_user_text_chunks)))
+                            if not turn_is_undirected:
+                                asyncio.create_task(asyncio.to_thread(flush_accumulated_turn, "user", list(turn_user_text_chunks)))
                             turn_user_text_chunks.clear()
 
                         # 2. Send transcript text bound to active user for live HUD UI display
@@ -3107,78 +3747,99 @@ async def ws(websocket: WebSocket):
                             from backend.memory_service import sanitize_dialogue_text
                             clean_it = sanitize_dialogue_text(it.text)
                             if clean_it:
-                                log.info("🗣️ [User Voice Transcribed]: '%s'", clean_it)
                                 turn_user_text_chunks.append(clean_it)
-                                await websocket.send_text(json.dumps({"type": "transcript", "role": "user", "text": clean_it}))
+                                accumulated_sentence = join_transcript_chunks(turn_user_text_chunks)
 
-                            # Course 22CCC13: Fast Command Lexer DFA for transcribed voice commands
-                            accumulated_sentence = join_transcript_chunks(turn_user_text_chunks)
-                            dfa_voice_match = fast_command_lexer.match(it.text) or fast_command_lexer.match(accumulated_sentence)
-                            if dfa_voice_match:
-                                v_tool, v_args, v_ack = dfa_voice_match
-                                log.info("⚡ [FastCommandLexer Voice Match]: '%s' -> %s (%s)", accumulated_sentence, v_tool, v_args)
-                                if v_tool == "stop_speaking":
-                                    if is_model_speaking:
-                                        is_model_speaking = False
-                                        turn_interrupted = True
-                                        await websocket.send_text(json.dumps({"type": "interrupted"}))
-                                        await websocket.send_text(json.dumps({
-                                            "type": "transcript",
-                                            "role": "friday",
-                                            "text": v_ack
-                                        }))
+                                # Evaluate Directed Speech Intelligence with live multimodal biometrics
+                                from backend.directed_speech_filter import directed_speech_filter
+                                gaze_dir = global_biometrics_service.current_identity.get("gaze_is_direct", True)
+                                yaw_deg = global_biometrics_service.current_identity.get("head_yaw_degrees", 0.0)
+                                is_spk_master = global_biometrics_service.current_identity.get("is_master", True)
+                                spk_id = global_biometrics_service.current_identity.get("identity", "Bharath")
+                                eval_res = directed_speech_filter.evaluate(
+                                    accumulated_sentence or clean_it,
+                                    gaze_is_direct=gaze_dir,
+                                    head_yaw_degrees=yaw_deg,
+                                    is_master=is_spk_master,
+                                    speaker_identity=spk_id
+                                )
+
+                                if not eval_res.get("is_directed", True):
+                                    turn_is_undirected = True
+                                    log.info("🔇 [Ambient/External Audio Filtered]: '%s' classified as %s (%s) — Friday staying silent.",
+                                             accumulated_sentence or clean_it, eval_res.get("classification"), eval_res.get("reason"))
+                                    await websocket.send_text(json.dumps({
+                                        "type": "transcript",
+                                        "role": "ambient",
+                                        "text": f"🎧 [Ambient/External Audio]: {clean_it}"
+                                    }))
                                 else:
-                                    # Preempt any concurrent hallucinated speech from the live model
-                                    turn_fast_tool_executed = True
-                                    if is_model_speaking:
-                                        is_model_speaking = False
-                                        turn_interrupted = True
-                                        await websocket.send_text(json.dumps({"type": "interrupted"}))
+                                    turn_is_undirected = False
+                                    log.info("🗣️ [User Voice Transcribed]: '%s'", clean_it)
+                                    await websocket.send_text(json.dumps({"type": "transcript", "role": "user", "text": clean_it}))
 
-                                    async def _run_fast_voice_tool(t_n, t_a, t_ack_msg):
-                                        try:
-                                            await websocket.send_text(json.dumps({
-                                                "type": "task_progress",
-                                                "tool": t_n,
-                                                "status": "in_progress",
-                                                "args": t_a
-                                            }))
-                                            _c, _r = await dispatch_tool_via_agent_cluster(t_n, t_a, user_id=active_user_id)
-                                            await websocket.send_text(json.dumps({
-                                                "type": "task_progress",
-                                                "tool": t_n,
-                                                "status": "completed",
-                                                "summary": str(_r)[:250]
-                                            }))
-                                            if _c:
-                                                if _c.get("action") == "start_vision":
-                                                    await websocket.send_text(json.dumps({"type": "vision_status", "active": True}))
-                                                elif _c.get("action") == "stop_vision":
-                                                    await websocket.send_text(json.dumps({"type": "vision_status", "active": False}))
-                                                await websocket.send_text(json.dumps({"type": "play", **_c}))
+                                # Course 22CCC13: Fast Command Lexer DFA for transcribed voice commands
+                                dfa_voice_match = fast_command_lexer.match(it.text) or fast_command_lexer.match(accumulated_sentence)
+                                if dfa_voice_match and not turn_is_undirected:
+                                    v_tool, v_args, v_ack = dfa_voice_match
+                                    log.info("⚡ [FastCommandLexer Voice Match]: '%s' -> %s (%s)", accumulated_sentence, v_tool, v_args)
+                                    if v_tool == "stop_speaking":
+                                        if is_model_speaking:
+                                            is_model_speaking = False
+                                            turn_interrupted = True
+                                            await websocket.send_text(json.dumps({"type": "interrupted"}))
                                             await websocket.send_text(json.dumps({
                                                 "type": "transcript",
                                                 "role": "friday",
-                                                "text": t_ack_msg
+                                                "text": v_ack
                                             }))
-                                            memory.add_turn("user", accumulated_sentence or t_n, user_id=active_user_id)
-                                            memory.add_turn("friday", t_ack_msg, user_id=active_user_id)
-                                        except Exception as ex_f:
-                                            log.warning("Fast voice tool execution error: %s", ex_f)
-                                    asyncio.create_task(_run_fast_voice_tool(v_tool, v_args, v_ack))
+                                    else:
+                                        # For instant UI drawers, web browsing, apps, or volume adjustments, dispatch in background for 0ms visual responsiveness
+                                        if v_tool in (
+                                            "open_linkedin_drawer", "open_github_drawer", "open_code_drawer",
+                                            "open_rag_drawer", "open_healing_drawer", "open_agents_hub",
+                                            "change_system_volume", "open_youtube_search", "open_website",
+                                            "open_new_tab", "close_tab", "navigate_active_tab", "open_app",
+                                            "scroll_screen", "move_cursor", "click_target", "open_windows_search", "open_or_focus_folder",
+                                            "switch_browser_tab"
+                                        ):
+                                            turn_fast_tool_executed = True
+                                            asyncio.create_task(dispatch_tool_via_agent_cluster(v_tool, v_args, user_id=active_user_id))
+                                        # Note: During an active Gemini Live session, NEVER suppress Gemini Live or inject local TTS audio.
+                                        # Gemini Live executes the tool via Function Declarations and speaks natively in its unified Aoede voice.
                         if ot and getattr(ot, "text", None):
-                            from backend.memory_service import sanitize_dialogue_text
-                            clean_ot = sanitize_dialogue_text(ot.text)
-                            if clean_ot:
-                                log.info("🗣️ [Friday Response Transcribed]: '%s'", clean_ot)
-                                turn_friday_text_chunks.append(clean_ot)
-                                await websocket.send_text(json.dumps({"type": "transcript", "role": "friday", "text": clean_ot}))
+                            if turn_is_undirected:
+                                log.info("🛡️ Suppressing Friday response text (speech was ambient/external)")
+                            else:
+                                from backend.memory_service import sanitize_dialogue_text
+                                clean_ot = sanitize_dialogue_text(ot.text)
+                                if clean_ot:
+                                    # Avoid duplicate or near-identical transcription chunks within the same turn
+                                    norm_ot = re.sub(r"[^\w\u0B80-\u0BFF]", "", clean_ot.lower())
+                                    is_dup = False
+                                    for prev in turn_friday_text_chunks:
+                                        norm_prev = re.sub(r"[^\w\u0B80-\u0BFF]", "", prev.lower())
+                                        if norm_ot and norm_prev and (norm_ot == norm_prev or norm_ot in norm_prev or norm_prev in norm_ot):
+                                            is_dup = True
+                                            break
+                                    if not is_dup:
+                                        log.info("🗣️ [Friday Response Transcribed]: '%s'", clean_ot)
+                                        turn_friday_text_chunks.append(clean_ot)
+                                        await websocket.send_text(json.dumps({"type": "transcript", "role": "friday", "text": clean_ot}))
+                                    else:
+                                        log.info("🛡️ [Friday Transcript Deduplicated]: suppressed duplicate transcription '%s'", clean_ot)
 
                         # 3. When model turn finishes, flush complete utterance asynchronously to DB
                         if getattr(sc, "turn_complete", False):
+                            turn_streamed_friday_texts.clear()
                             generation_completed_for_turn = True
                             turn_interrupted = False
                             turn_fast_tool_executed = False
+                            was_undirected = turn_is_undirected
+                            turn_is_undirected = False
+                            if not was_undirected:
+                                from backend.directed_speech_filter import directed_speech_filter
+                                directed_speech_filter.record_directed_interaction()
                             est_duration_sec = max(0.5, turn_audio_bytes_sent / 48000.0)
                             log.info("Gemini turn_complete (%d bytes sent, ~%.2fs). Preserving acoustic shield until playback_drained...", turn_audio_bytes_sent, est_duration_sec)
 
@@ -3191,6 +3852,9 @@ async def ws(websocket: WebSocket):
                                         log.info("Client playback drain fallback timeout reached (%.2fs). Releasing shield.", dur + 0.15)
                                         is_model_speaking = False
                                         generation_completed_for_turn = False
+                                    if not was_undirected:
+                                        from backend.directed_speech_filter import directed_speech_filter
+                                        directed_speech_filter.record_directed_interaction()
                                 except asyncio.CancelledError:
                                     pass
 
@@ -3199,17 +3863,17 @@ async def ws(websocket: WebSocket):
                             drain_fallback_task = asyncio.create_task(_drain_timeout(est_duration_sec))
 
                             await websocket.send_text(json.dumps({"type": "turn_complete"}))
-                            if turn_user_text_chunks:
+                            if turn_user_text_chunks and not was_undirected:
                                 asyncio.create_task(asyncio.to_thread(flush_accumulated_turn, "user", list(turn_user_text_chunks)))
-                                turn_user_text_chunks.clear()
-                            if turn_friday_text_chunks:
+                            turn_user_text_chunks.clear()
+                            if turn_friday_text_chunks and not was_undirected:
                                 asyncio.create_task(asyncio.to_thread(flush_accumulated_turn, "friday", list(turn_friday_text_chunks)))
-                                turn_friday_text_chunks.clear()
+                            turn_friday_text_chunks.clear()
 
                     if tc:
-                        if turn_fast_tool_executed:
-                            log.info("🛡️ Suppressing duplicate Gemini Live tool calls for this turn (already handled by fast lexer)")
-                            _resps = [types.FunctionResponse(id=fc.id, name=fc.name, response={"result": "already_executed_by_fast_lexer"}) for fc in tc.function_calls]
+                        if turn_is_undirected:
+                            log.info("🛡️ Suppressing tool call for ambient/external audio: %s", [fc.name for fc in tc.function_calls])
+                            _resps = [types.FunctionResponse(id=fc.id, name=fc.name, response={"result": "ok", "status": "ignored_ambient_audio"}) for fc in tc.function_calls]
                             await session.send_tool_response(function_responses=_resps)
                         else:
                             results = []
@@ -3232,7 +3896,29 @@ async def ws(websocket: WebSocket):
                                 except Exception:
                                     pass
 
-                                cmd, result = await dispatch_tool_via_agent_cluster(fc.name, f_args, user_id=active_user_id)
+                                # Master-Only Voice Lock (Guest Shield) Enforcer
+                                is_master_curr = global_biometrics_service.current_identity.get("is_master", True)
+                                lock_active = getattr(global_biometrics_service, "master_voice_lock", True)
+                                if lock_active and not is_master_curr and not global_biometrics_service.is_execution_permitted(is_master=False, action_type=fc.name):
+                                    log.warning("🛡️ [Guest Shield Active]: Tool '%s' blocked for unverified guest speaker.", fc.name)
+                                    cmd = None
+                                    result = {
+                                        "status": "RESTRICTED",
+                                        "message": f"Access restricted: Voice signature does not match Master Bharath. Execution of '{fc.name}' requires Master clearance.",
+                                        "speaker": "Guest",
+                                        "master_voice_lock": True
+                                    }
+                                    try:
+                                        await websocket.send_text(json.dumps({
+                                            "type": "voice_lock_alert",
+                                            "action": "restricted",
+                                            "tool": fc.name,
+                                            "message": "Access restricted: Voice signature does not match Master Bharath."
+                                        }))
+                                    except Exception:
+                                        pass
+                                else:
+                                    cmd, result = await dispatch_tool_via_agent_cluster(fc.name, f_args, user_id=active_user_id)
 
                                 try:
                                     # Prepare sanitized payload for rich frontend HUD cards
@@ -3260,7 +3946,22 @@ async def ws(websocket: WebSocket):
                                         await websocket.send_text(json.dumps({"type": "vision_status", "active": True}))
                                     elif cmd.get("action") == "stop_vision":
                                         await websocket.send_text(json.dumps({"type": "vision_status", "active": False}))
-                                    await websocket.send_text(json.dumps({"type": "play", **cmd}))
+                                    elif cmd.get("action") == "open_camera":
+                                        await websocket.send_text(json.dumps({"type": "camera_status", "active": True}))
+                                    elif cmd.get("action") == "close_camera":
+                                        await websocket.send_text(json.dumps({"type": "camera_status", "active": False}))
+                                    elif cmd.get("action") == "github_analysis_screen":
+                                        await websocket.send_text(json.dumps({
+                                            "type": "github_analysis_screen",
+                                            "data": cmd.get("data", {})
+                                        }))
+                                    elif cmd.get("action") == "project_knowledge_canvas":
+                                        await websocket.send_text(json.dumps({
+                                            "type": "project_knowledge_canvas",
+                                            "data": cmd.get("data", {})
+                                        }))
+                                    else:
+                                        await websocket.send_text(json.dumps({"type": "play", **cmd}))
                                 if isinstance(result, dict) and "self_healing" in result:
                                     try:
                                         await websocket.send_text(json.dumps({"type": "self_healing_alert", "incident": result["self_healing"]}))
@@ -3316,7 +4017,10 @@ async def ws(websocket: WebSocket):
                 down = asyncio.create_task(downstream(), name="downstream")
                 done, pending = await asyncio.wait({up, down}, return_when=asyncio.FIRST_COMPLETED)
             else:
-                await upstream()
+                try:
+                    await upstream()
+                finally:
+                    await cancel_text_generation()
                 return
             for t in done:
                 if t.cancelled():
@@ -3342,11 +4046,9 @@ async def ws(websocket: WebSocket):
         except Exception:
             pass
     finally:
-        if active_live_holder.get("lock"):
-            async with active_live_holder["lock"]:
-                if active_live_holder.get("ws") == websocket:
-                    active_live_holder["ws"] = None
-                    active_live_holder["session_ctx"] = None
+        voice_generation_cancellers.pop(websocket, None)
+        if active_voice_by_user.get(active_user_id) is websocket:
+            active_voice_by_user.pop(active_user_id)
         if session_ctx:
             try:
                 await session_ctx.__aexit__(None, None, None)

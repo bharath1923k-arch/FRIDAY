@@ -1,0 +1,61 @@
+{
+  "timestamp": "2026-11-28T03:21:33Z",
+  "num_passes": 5,
+  "total_runs": 3190,
+  "total_passed": 3190,
+  "total_failed": 0,
+  "stability_rate": 100.0,
+  "total_duration_sec": 59.82,
+  "passes": [
+    {
+      "pass_idx": 1,
+      "seed": 42,
+      "duration_sec": 11.74,
+      "memory_delta_mb": -20.96,
+      "total": 638,
+      "passed": 638,
+      "failed": 0,
+      "failures": []
+    },
+    {
+      "pass_idx": 2,
+      "seed": 101,
+      "duration_sec": 14.25,
+      "memory_delta_mb": -0.35,
+      "total": 638,
+      "passed": 638,
+      "failed": 0,
+      "failures": []
+    },
+    {
+      "pass_idx": 3,
+      "seed": 777,
+      "duration_sec": 12.51,
+      "memory_delta_mb": 0.11,
+      "total": 638,
+      "passed": 638,
+      "failed": 0,
+      "failures": []
+    },
+    {
+      "pass_idx": 4,
+      "seed": 1337,
+      "duration_sec": 10.23,
+      "memory_delta_mb": 0.62,
+      "total": 638,
+      "passed": 638,
+      "failed": 0,
+      "failures": []
+    },
+    {
+      "pass_idx": 5,
+      "seed": 2026,
+      "duration_sec": 11.09,
+      "memory_delta_mb": 0.23,
+      "total": 638,
+      "passed": 638,
+      "failed": 0,
+      "failures": []
+    }
+  ]
+}

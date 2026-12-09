@@ -93,14 +93,14 @@ function startWebcamVisionStream() {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
     try {
-      const maxW = 320;
+      const maxW = 640;
       const aspect = (videoElem.videoWidth || 640) / (videoElem.videoHeight || 480);
       const targetW = maxW;
       const targetH = Math.round(maxW / aspect);
       offscreen.width = targetW;
       offscreen.height = targetH;
       ctx.drawImage(videoElem, 0, 0, targetW, targetH);
-      const dataUrl = offscreen.toDataURL("image/jpeg", 0.60);
+      const dataUrl = offscreen.toDataURL("image/jpeg", 0.75);
       const b64 = dataUrl.split(",")[1];
       if (b64) {
         ws.send(JSON.stringify({ type: "video_frame", data: b64, source: "webcam" }));
@@ -468,7 +468,7 @@ let wakeRecognizer = null;
 
 
 
-let wakeWordActive = localStorage.getItem("spidy_wake_word") === "1";
+let wakeWordActive = localStorage.getItem("spidy_wake_word") !== "0";
 
 
 
@@ -1278,7 +1278,11 @@ function sanitizeUiText(raw) {
 
     .replace(/(?:^|\b)(?:you\s+)?(?:They asked about|The user asked about|User requested)[^.\n]*[.\n]?/gi, "")
 
+    .replace(/(?:^|\b)(?:The user says|The user stated|The user wants|The user mentioned|The user noted|The user is saying)[^.\n]*[.\n]?/gi, "")
 
+    .replace(/(?:^|\b)(?:I need to|I must|I should)\s+(?:focus|paste|type|check|run|open|resolve|reconfigure|switch)[^.\n]*[.\n]?/gi, "")
+
+    .replace(/(?:^|\b)I am trying a different typing method[^.\n]*[.\n]?/gi, "")
 
     .replace(/(?:^|\b)(?:Based on the context|From the context|Given the context),?\s*/gi, "")
 
@@ -1324,7 +1328,7 @@ function addLine(role, text) {
 
 
 
-  const prefix = role === "friday" ? "Friday  " : "you  ";
+  const prefix = role === "friday" ? "Friday  " : (role === "ambient" ? "" : "you  ");
 
 
 
@@ -1429,6 +1433,29 @@ function addLine(role, text) {
 
 
     if (!cleanChunk) return;
+
+    // UI De-duplication: Check if previous message in transcript is from the same role
+    const lastLine = txEl.lastElementChild;
+    if (role === "friday" && lastLine && lastLine.classList && lastLine.classList.contains("line") && lastLine.classList.contains("friday")) {
+      const lastText = (lastLine.textContent || "").trim();
+      const lastBody = lastText.startsWith(prefix) ? lastText.slice(prefix.length).trim() : lastText;
+      const cleanTrim = cleanChunk.trim();
+      // If incoming chunk is an expansion of the current transcript (cumulative streaming)
+      if (cleanTrim.length > lastBody.length && cleanTrim.toLowerCase().startsWith(lastBody.toLowerCase())) {
+        lastLine.textContent = prefix + cleanTrim;
+        txEl.scrollTop = txEl.scrollHeight;
+        return;
+      }
+      // Suppress only exact identical duplicates
+      if (lastBody.toLowerCase() === cleanTrim.toLowerCase()) {
+        console.log("🛡️ [UI De-dup] Suppressed identical duplicate bubble for", role);
+        return;
+      }
+      // Merge multi-phrase Friday responses or chants into a single clean bubble
+      lastLine.textContent = lastText + " " + cleanTrim;
+      txEl.scrollTop = txEl.scrollHeight;
+      return;
+    }
 
 
 
@@ -1692,9 +1719,672 @@ function renderMediaCardInTranscript(media) {
 
 }
 
+// ---------- Friday Deep GitHub Intelligence & Architecture Screen Box ----------
+let currentGitHubAnalysisData = null;
+let ghAnalysisModalInitialized = false;
 
+function formatMarkdownReport(md) {
+  if (!md) return "";
+  let text = String(md);
+
+  // Escape basic HTML entities to avoid broken tags, preserving standard characters
+  text = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // Code blocks: ```lang\ncode\n```
+  text = text.replace(/```([a-zA-Z0-9_\-\.]*)\n([\s\S]*?)```/g, function(match, lang, code) {
+    return `<pre class="gh-code-block" style="background: rgba(10, 15, 26, 0.95); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 14px; font-family: monospace; overflow-x: auto; color: #38BDF8; margin: 12px 0;"><code class="lang-${lang}">${code.trim()}</code></pre>`;
+  });
+
+  // Inline code: `code`
+  text = text.replace(/`([^`]+)`/g, '<code class="gh-inline-code" style="background: rgba(0, 229, 255, 0.12); color: #00E5FF; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 0.92em;">$1</code>');
+
+  // Headers
+  text = text.replace(/^### (.*$)/gim, '<h3 style="color: #00E5FF; margin: 16px 0 8px; font-size: 15px; font-weight: 700;">$1</h3>');
+  text = text.replace(/^## (.*$)/gim, '<h2 style="color: #38BDF8; margin: 20px 0 10px; font-size: 18px; font-weight: 800; border-bottom: 1px solid rgba(0, 229, 255, 0.2); padding-bottom: 6px;">$1</h2>');
+  text = text.replace(/^# (.*$)/gim, '<h1 style="color: #FFFFFF; margin: 22px 0 12px; font-size: 22px; font-weight: 900; letter-spacing: 0.03em;">$1</h1>');
+
+  // Horizontal rules
+  text = text.replace(/^\s*---\s*$/gim, '<hr class="gh-divider" style="border: none; border-top: 1px solid rgba(0, 229, 255, 0.25); margin: 18px 0;"/>');
+
+  // Bold & Italic
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong style="color: #F8FAFC; font-weight: 700;">$1</strong>');
+  text = text.replace(/\*([^*]+)\*/g, '<em style="color: #CBD5E1;">$1</em>');
+
+  // Links: [text](url)
+  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="gh-link" style="color: #58A6FF; text-decoration: underline; font-weight: 600;">$1</a>');
+
+  // Tables
+  const lines = text.split('\n');
+  let inTable = false;
+  let tableHtml = [];
+  let resultLines = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line.startsWith('|') && line.endsWith('|')) {
+      if (/^\|(\s*:?-+:?\s*\|)+$/.test(line)) {
+        continue;
+      }
+      const cells = line.slice(1, -1).split('|').map(c => c.trim());
+      if (!inTable) {
+        inTable = true;
+        tableHtml.push('<table class="gh-table" style="width: 100%; border-collapse: collapse; margin: 14px 0; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 6px; overflow: hidden;"><thead><tr style="background: rgba(30, 41, 59, 0.9); border-bottom: 2px solid rgba(0, 229, 255, 0.3);">');
+        cells.forEach(c => tableHtml.push(`<th style="padding: 10px 14px; text-align: left; font-size: 12px; font-weight: 700; color: #00E5FF;">${c}</th>`));
+        tableHtml.push('</tr></thead><tbody>');
+      } else {
+        tableHtml.push('<tr style="border-bottom: 1px solid rgba(148, 163, 184, 0.15);">');
+        cells.forEach(c => tableHtml.push(`<td style="padding: 8px 14px; font-size: 12px; color: #E2E8F0;">${c}</td>`));
+        tableHtml.push('</tr>');
+      }
+    } else {
+      if (inTable) {
+        tableHtml.push('</tbody></table>');
+        resultLines.push(tableHtml.join(''));
+        tableHtml = [];
+        inTable = false;
+      }
+      resultLines.push(lines[i]);
+    }
+  }
+  if (inTable) {
+    tableHtml.push('</tbody></table>');
+    resultLines.push(tableHtml.join(''));
+  }
+  text = resultLines.join('\n');
+
+  // Unordered list items: - item
+  text = text.replace(/^\s*[-*]\s+(.*$)/gim, '<li class="gh-list-item" style="margin: 4px 0; padding-left: 4px; color: #E2E8F0;">$1</li>');
+  text = text.replace(/((?:<li class="gh-list-item"[^>]*>.*?<\/li>\s*)+)/g, '<ul class="gh-list" style="padding-left: 24px; margin: 10px 0;">$1</ul>');
+
+  // Paragraph breaks
+  text = text.replace(/\n\n+/g, '<br/><br/>');
+
+  return text;
+}
+
+function renderGitHubAnalysisModal(data) {
+  if (!data) return;
+  currentGitHubAnalysisData = data;
+  initGitHubAnalysisModalEvents();
+
+  const modal = $("github-deep-analysis-modal");
+  if (!modal) return;
+
+  const repoName = data.repository || data.title || (data.repositories ? "bharath1923k-arch (Personal Repositories)" : "Repository Analysis");
+  const repoUrl = data.url || (data.repository ? `https://github.com/${data.repository}` : "https://github.com/bharath1923k-arch");
+  const voiceText = data.voice_summary || data.message || "Deep architecture analysis completed.";
+
+  const titleEl = $("gh-analysis-repo-name");
+  if (titleEl) titleEl.textContent = repoName;
+
+  const openLink = $("gh-analysis-open-link");
+  if (openLink) {
+    openLink.href = repoUrl;
+    openLink.target = "_blank";
+  }
+
+  const voiceEl = $("gh-analysis-voice-text");
+  if (voiceEl) voiceEl.textContent = `"${voiceText}"`;
+
+  const starsEl = $("gh-metric-stars");
+  if (starsEl) starsEl.textContent = data.stars !== undefined && data.stars !== null ? Number(data.stars).toLocaleString() : (data.repositories ? String(data.total || data.repositories.length) : "--");
+
+  const forksEl = $("gh-metric-forks");
+  if (forksEl) forksEl.textContent = data.forks !== undefined && data.forks !== null ? Number(data.forks).toLocaleString() : "--";
+
+  const langEl = $("gh-metric-lang");
+  if (langEl) langEl.textContent = data.language || "Python";
+
+  const licenseEl = $("gh-metric-license");
+  if (licenseEl) licenseEl.textContent = data.license || "Open-Source";
+
+  const archEl = $("gh-metric-arch");
+  if (archEl) archEl.textContent = data.architecture ? (data.architecture.length > 35 ? data.architecture.slice(0, 32) + "..." : data.architecture) : "Modern Modular";
+
+  // Tab 1: Markdown Deep Report
+  const mdBody = $("gh-analysis-markdown-body");
+  if (mdBody) {
+    if (data.markdown_report) {
+      mdBody.innerHTML = formatMarkdownReport(data.markdown_report);
+    } else if (data.repositories && Array.isArray(data.repositories)) {
+      let listHtml = `<h2 style="color: #00E5FF; margin-bottom: 12px;">📁 Master Bharath's GitHub Repositories (${data.total || data.repositories.length})</h2><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px;">`;
+      data.repositories.forEach(r => {
+        listHtml += `<div style="background: rgba(18, 24, 38, 0.85); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <a href="${r.url}" target="_blank" style="font-weight: 800; color: #58A6FF; text-decoration: none; font-size: 14px;">🐙 ${r.name}</a>
+            <span style="font-size: 10px; padding: 2px 6px; border-radius: 10px; background: ${r.is_private ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)'}; color: ${r.is_private ? '#F87171' : '#4ADE80'}; border: 1px solid currentColor;">${r.is_private ? '🔒 Private' : '🌐 Public'}</span>
+          </div>
+          <div style="font-size: 12px; color: #94A3B8; line-height: 1.4;">${r.description || 'Master Bharath Project Repository'}</div>
+          <div style="display: flex; gap: 10px; font-size: 11px; color: #64748B; margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); align-items: center;">
+            <span>💻 ${r.language || 'Code'}</span>
+            <span>⭐ ${r.stars || 0}</span>
+            <button class="gh-analysis-btn" onclick="triggerRepoDeepAnalysis('${r.name}')" style="margin-left: auto; padding: 4px 8px; font-size: 11px;">🔍 Deep Inspect</button>
+          </div>
+        </div>`;
+      });
+      listHtml += `</div>`;
+      mdBody.innerHTML = listHtml;
+    } else {
+      mdBody.innerHTML = `<p style="padding: 12px; font-size: 14px; color: #E2E8F0;">${voiceText}</p>`;
+    }
+  }
+
+  // Tab 2: Architecture Details Pane
+  const archBody = $("gh-analysis-arch-body");
+  if (archBody) {
+    archBody.innerHTML = `
+      <div style="background: rgba(18, 24, 38, 0.85); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 18px; margin-bottom: 14px;">
+        <h3 style="color: #00E5FF; margin-top: 0; font-size: 16px;">🏛️ Architectural Blueprint & Inference Performance</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
+          <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+            <td style="padding: 8px 12px; font-weight: 700; color: #94A3B8; width: 30%;">Core Architecture</td>
+            <td style="padding: 8px 12px; color: #F8FAFC; font-family: monospace;">${data.architecture || 'Modern Async Architecture'}</td>
+          </tr>
+          <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+            <td style="padding: 8px 12px; font-weight: 700; color: #94A3B8;">Accuracy & Metric</td>
+            <td style="padding: 8px 12px; color: #4ADE80; font-weight: 600;">${data.accuracy || 'High Precision (>98%)'}</td>
+          </tr>
+          <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+            <td style="padding: 8px 12px; font-weight: 700; color: #94A3B8;">Inference Latency</td>
+            <td style="padding: 8px 12px; color: #38BDF8; font-family: monospace;">${data.latency || '<15ms real-time audio frame'}</td>
+          </tr>
+          <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+            <td style="padding: 8px 12px; font-weight: 700; color: #94A3B8;">Hardware Acceleration</td>
+            <td style="padding: 8px 12px; color: #E2E8F0;">${data.hardware || 'NVIDIA RTX 5060 Tensor Cores & Fast CPU'}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 12px; font-weight: 700; color: #94A3B8;">Streaming Compatibility</td>
+            <td style="padding: 8px 12px; color: #E2E8F0;">16kHz PCM audio buffers with sub-50ms window hops</td>
+          </tr>
+        </table>
+      </div>
+    `;
+  }
+
+  // Tab 3: Directory Tree Pane
+  const treeBody = $("gh-analysis-tree-body");
+  if (treeBody) {
+    const dirs = data.directories && data.directories.length > 0 ? data.directories : ["src/", "backend/", "frontend/", "tests/", "docs/"];
+    const title = data.title || (data.repository ? data.repository.split("/").pop() : "repository");
+    let treeStr = `${title}/\n`;
+    dirs.forEach(d => {
+      treeStr += `├── ${d.endsWith('/') ? d : d + '/'}\n`;
+    });
+    treeStr += `└── README.md\n`;
+    treeBody.textContent = treeStr;
+  }
+
+  // Tab 4: Dependencies Pane
+  const depsBody = $("gh-analysis-deps-body");
+  if (depsBody) {
+    const deps = data.dependencies && data.dependencies.length > 0 ? data.dependencies : ["numpy", "scipy", "torch", "librosa"];
+    let depsHtml = "";
+    deps.forEach(d => {
+      depsHtml += `<div class="gh-dep-chip" style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 6px; padding: 6px 12px; font-size: 12px; font-family: monospace; color: #00E5FF; display: inline-flex; align-items: center; gap: 6px; margin: 4px;">📦 ${d}</div>`;
+    });
+    depsBody.innerHTML = depsHtml;
+  }
+
+  // Tab 5: Integration / Quick Run Pane
+  const intBody = $("gh-analysis-integration-body");
+  if (intBody) {
+    const repoSlug = data.repository || "repo";
+    const cloneUrl = `https://github.com/${repoSlug}.git`;
+    const cdDir = data.title || (data.repository ? data.repository.split("/").pop() : "repo");
+    intBody.innerHTML = `
+      <h4 style="color: #00E5FF; margin-top: 0;">🚀 Terminal Clone & Environment Setup:</h4>
+      <pre class="gh-code-block" style="background: rgba(10, 15, 26, 0.95); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 14px; font-family: monospace; color: #38BDF8; margin: 12px 0;"><code>git clone ${cloneUrl}\ncd ${cdDir}\npip install -r requirements.txt</code></pre>
+      <button class="gh-analysis-btn" onclick="navigator.clipboard.writeText('git clone ${cloneUrl} && cd ${cdDir}'); setStatus('Copied clone command to clipboard!');">📋 Copy Terminal Commands</button>
+    `;
+  }
+
+  switchGitHubAnalysisTab("report");
+  modal.style.display = "flex";
+  renderGitHubAnalysisCardInTranscript(data);
+}
+
+function renderGitHubAnalysisCardInTranscript(data) {
+  const txEl = $("transcript");
+  if (!txEl) return;
+
+  const wrap = document.createElement("div");
+  wrap.className = "line friday github-analysis-preview-card";
+  wrap.style.margin = "12px 0";
+  wrap.style.padding = "14px 16px";
+  wrap.style.background = "linear-gradient(135deg, rgba(13, 17, 23, 0.95), rgba(15, 23, 42, 0.9))";
+  wrap.style.border = "1px solid rgba(0, 229, 255, 0.4)";
+  wrap.style.borderRadius = "10px";
+  wrap.style.boxShadow = "0 8px 24px rgba(0, 229, 255, 0.2)";
+
+  const repoName = data.repository || data.title || (data.repositories ? "bharath1923k-arch Repositories" : "Repository");
+  const stars = data.stars !== undefined && data.stars !== null ? `⭐ ${Number(data.stars).toLocaleString()}` : "";
+  const arch = data.architecture ? `🏛️ ${data.architecture}` : "";
+
+  wrap.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0, 229, 255, 0.2); padding-bottom: 8px; margin-bottom: 8px;">
+      <div style="font-weight: 800; color: #00E5FF; font-size: 13px; letter-spacing: 0.05em;">
+        🐙 GITHUB DEEP ARCHITECTURE ANALYSIS // ${repoName}
+      </div>
+      <div style="font-size: 11px; color: #94A3B8;">${stars}</div>
+    </div>
+    <div style="font-size: 12px; color: #E2E8F0; margin-bottom: 8px; line-height: 1.4;">
+      <em>"${data.voice_summary || 'Deep architecture analysis complete, Sir.'}"</em>
+    </div>
+    ${arch ? `<div style="font-size: 11px; color: #38BDF8; margin-bottom: 10px;">${arch}</div>` : ''}
+    <div style="display: flex; gap: 10px; margin-top: 8px;">
+      <button class="gh-analysis-btn primary" onclick="renderGitHubAnalysisModal(currentGitHubAnalysisData)">🖥️ Open On-Screen Analysis Box</button>
+      <a href="${data.url || '#'}" target="_blank" class="gh-analysis-btn">🔗 Open on GitHub</a>
+    </div>
+  `;
+  txEl.appendChild(wrap);
+  txEl.scrollTop = txEl.scrollHeight;
+}
+
+function switchGitHubAnalysisTab(tabName) {
+  const tabs = document.querySelectorAll(".gh-analysis-tab");
+  tabs.forEach(t => {
+    if (t.getAttribute("data-tab") === tabName) {
+      t.classList.add("active");
+    } else {
+      t.classList.remove("active");
+    }
+  });
+
+  const panes = [
+    { name: "report", el: $("gh-tab-content-report") },
+    { name: "architecture", el: $("gh-tab-content-architecture") },
+    { name: "tree", el: $("gh-tab-content-tree") },
+    { name: "dependencies", el: $("gh-tab-content-dependencies") },
+    { name: "integration", el: $("gh-tab-content-integration") }
+  ];
+
+  panes.forEach(p => {
+    if (p.el) {
+      p.el.style.display = p.name === tabName ? "block" : "none";
+      if (p.name === tabName) p.el.classList.add("active");
+      else p.el.classList.remove("active");
+    }
+  });
+}
+
+function initGitHubAnalysisModalEvents() {
+  if (ghAnalysisModalInitialized) return;
+  ghAnalysisModalInitialized = true;
+
+  const modal = $("github-deep-analysis-modal");
+  if (!modal) return;
+
+  const closeBtn = $("gh-analysis-close-btn");
+  if (closeBtn) {
+    closeBtn.onclick = () => { modal.style.display = "none"; };
+  }
+
+  modal.onclick = (e) => {
+    if (e.target === modal) {
+      modal.style.display = "none";
+    }
+  };
+
+  const copyBtn = $("gh-analysis-copy-btn");
+  if (copyBtn) {
+    copyBtn.onclick = () => {
+      if (currentGitHubAnalysisData) {
+        const repo = currentGitHubAnalysisData.repository || "repo";
+        const cloneCmd = `git clone https://github.com/${repo}.git`;
+        navigator.clipboard.writeText(cloneCmd).then(() => {
+          copyBtn.textContent = "✅ Copied!";
+          setTimeout(() => { copyBtn.textContent = "📋 Copy Clone"; }, 2000);
+        });
+      }
+    };
+  }
+
+  const tabs = document.querySelectorAll(".gh-analysis-tab");
+  tabs.forEach(t => {
+    t.onclick = () => {
+      const tabName = t.getAttribute("data-tab");
+      if (tabName) switchGitHubAnalysisTab(tabName);
+    };
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal.style.display !== "none") {
+      modal.style.display = "none";
+    }
+  });
+}
+
+/* =========================================================================
+   Spider-Suit Holographic Knowledge & Academic Canvas Screen (ChatGPT + Antigravity-Grade)
+   ========================================================================= */
+let currentKnowledgeCanvasData = null;
+let canvasEventsInitialized = false;
+
+function initKnowledgeCanvasEvents() {
+  if (canvasEventsInitialized) return;
+  canvasEventsInitialized = true;
+
+  const modal = $("knowledge-canvas-modal");
+  const closeBtn = $("canvas-close-btn");
+  if (closeBtn && modal) {
+    closeBtn.addEventListener("click", () => {
+      modal.style.display = "none";
+    });
+  }
+
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        modal.style.display = "none";
+      }
+    });
+  }
+
+  const copyBtn = $("canvas-copy-btn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", () => {
+      if (currentKnowledgeCanvasData && currentKnowledgeCanvasData.content) {
+        navigator.clipboard.writeText(currentKnowledgeCanvasData.content).then(() => {
+          setStatus("✓ Copied 16-mark study guide to clipboard!");
+          copyBtn.textContent = "✓ Copied!";
+          setTimeout(() => { copyBtn.textContent = "📋 Copy Full Text"; }, 2000);
+        });
+      }
+    });
+  }
+
+  const notepadBtn = $("canvas-notepad-btn");
+  if (notepadBtn) {
+    notepadBtn.addEventListener("click", async () => {
+      if (!currentKnowledgeCanvasData) return;
+      notepadBtn.textContent = "⏳ Opening...";
+      try {
+        const resp = await fetch("/api/document/open-in-notepad", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: currentKnowledgeCanvasData.title || "Academic_Study_Guide",
+            content: currentKnowledgeCanvasData.content || ""
+          })
+        });
+        const res = await resp.json();
+        if (res.success) {
+          setStatus("✓ Opened document in Windows Notepad!");
+          notepadBtn.textContent = "✓ Opened in Notepad!";
+        } else {
+          setStatus(`Failed to open Notepad: ${res.error || 'Unknown error'}`);
+          notepadBtn.textContent = "📝 Open in Notepad";
+        }
+      } catch (err) {
+        setStatus(`Error opening Notepad: ${err.message}`);
+        notepadBtn.textContent = "📝 Open in Notepad";
+      }
+      setTimeout(() => { notepadBtn.textContent = "📝 Open in Notepad"; }, 2500);
+    });
+  }
+
+  const saveBtn = $("canvas-save-btn");
+  if (saveBtn) {
+    saveBtn.addEventListener("click", async () => {
+      if (!currentKnowledgeCanvasData) return;
+      saveBtn.textContent = "⏳ Saving...";
+      try {
+        const resp = await fetch("/api/document/save-to-desktop", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: currentKnowledgeCanvasData.title || "Academic_Study_Guide",
+            content: currentKnowledgeCanvasData.content || ""
+          })
+        });
+        const res = await resp.json();
+        if (res.success) {
+          setStatus(`✓ Saved to Desktop: ${res.path || 'File created'}`);
+          saveBtn.textContent = "✓ Saved to Desktop!";
+        } else {
+          setStatus(`Failed to save: ${res.error || 'Unknown error'}`);
+          saveBtn.textContent = "📥 Save to Desktop";
+        }
+      } catch (err) {
+        setStatus(`Error saving to desktop: ${err.message}`);
+        saveBtn.textContent = "📥 Save to Desktop";
+      }
+      setTimeout(() => { saveBtn.textContent = "📥 Save to Desktop"; }, 2500);
+    });
+  }
+
+  const tabs = document.querySelectorAll(".canvas-tab");
+  tabs.forEach(tab => {
+    tab.addEventListener("click", () => {
+      const targetTab = tab.getAttribute("data-tab");
+      switchCanvasTab(targetTab);
+    });
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal && modal.style.display !== "none") {
+      modal.style.display = "none";
+    }
+  });
+}
+
+function parseCanvasMarkdown(raw) {
+  if (!raw) return "";
+  let html = raw
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+    .replace(/^## (.*$)/gim, '<h2>⚡ $1</h2>')
+    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+    .replace(/^\> (.*$)/gim, '<blockquote>$1</blockquote>')
+    .replace(/```([a-z]*)\n([\s\S]*?)```/gim, '<pre><code>$2</code></pre>')
+    .replace(/`([^`]+)`/gim, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/gim, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/gim, '<em>$1</em>')
+    .replace(/^\s*[-*]\s+(.*$)/gim, '<li>$1</li>')
+    .replace(/^\s*(\d+)\.\s+(.*$)/gim, '<li><strong>$1.</strong> $2</li>');
+
+  html = html.replace(/(<li>[\s\S]*?<\/li>)/gm, '<ul>$1</ul>');
+  html = html.replace(/<\/ul>\s*<ul>/gm, '');
+
+  return html.split("\n\n").map(para => {
+    if (para.startsWith('<h') || para.startsWith('<pre') || para.startsWith('<ul') || para.startsWith('<table') || para.startsWith('<blockquote')) {
+      return para;
+    }
+    return `<p>${para.replace(/\n/g, '<br/>')}</p>`;
+  }).join("");
+}
+
+function renderKnowledgeCanvasModal(data) {
+  if (!data) return;
+  currentKnowledgeCanvasData = data;
+  initKnowledgeCanvasEvents();
+
+  const modal = $("knowledge-canvas-modal");
+  if (!modal) return;
+
+  const title = data.title || "Academic Study Guide · 16 Marks";
+  const content = data.content || data.markdown || "";
+  const voiceText = data.voice_summary || data.summary || "16-மார்க் விரிவான ஸ்டடி கைடை ஸ்கிரீன்ல பிரொஜெக்ட் பண்ணிட்டேன் Sir!";
+  const category = data.category || "Cybersecurity & Ethical Hacking";
+  const weight = data.weight || "16 Marks / University Standard";
+
+  const lines = content.split("\n");
+  const words = content.trim().split(/\s+/).filter(Boolean);
+  const readTime = Math.max(1, Math.ceil(words.length / 200));
+
+  const titleEl = $("canvas-doc-title");
+  if (titleEl) titleEl.textContent = title;
+
+  const voiceEl = $("canvas-voice-text");
+  if (voiceEl) voiceEl.textContent = `"${voiceText}"`;
+
+  const linesEl = $("canvas-metric-lines");
+  if (linesEl) linesEl.textContent = `${lines.length} Lines`;
+
+  const wordsEl = $("canvas-metric-words");
+  if (wordsEl) wordsEl.textContent = `${words.length.toLocaleString()} Words`;
+
+  const readEl = $("canvas-metric-readtime");
+  if (readEl) readEl.textContent = `${readTime} Mins`;
+
+  const weightEl = $("canvas-metric-weight");
+  if (weightEl) weightEl.textContent = weight;
+
+  const catEl = $("canvas-metric-category");
+  if (catEl) catEl.textContent = category;
+
+  const fullBody = $("canvas-markdown-body");
+  if (fullBody) {
+    fullBody.innerHTML = parseCanvasMarkdown(content);
+  }
+
+  populateCanvasSubTabs(content);
+
+  switchCanvasTab("full");
+  modal.style.display = "flex";
+
+  renderKnowledgeCanvasPreviewCard(data);
+}
+
+function populateCanvasSubTabs(content) {
+  const sections = {
+    phases: extractSectionText(content, ["Phase", "Phases", "Lifecycle", "Methodology", "Stages"]),
+    matrix: extractSectionText(content, ["Black Box", "White Box", "Grey Box", "Matrix", "Types of Testing"]),
+    tools: extractSectionText(content, ["Tool", "Tools", "Arsenal", "Taxonomy", "Nmap", "Metasploit"]),
+    scoring: extractSectionText(content, ["Scoring", "Exam", "16-Mark", "Blueprint", "Tips", "Conclusion", "Advantages", "Disadvantages"])
+  };
+
+  const pEl = $("canvas-phases-body");
+  if (pEl) pEl.innerHTML = parseCanvasMarkdown(sections.phases || "### 🔄 6-Phase Execution Lifecycle\nRefer to the Full Answer tab for complete step-by-step breakdown.");
+
+  const mEl = $("canvas-matrix-body");
+  if (mEl) mEl.innerHTML = parseCanvasMarkdown(sections.matrix || "### ⚖️ Black Box vs Grey Box vs White Box Testing Matrix\nRefer to the Full Answer tab for complete comparison.");
+
+  const tEl = $("canvas-tools-body");
+  if (tEl) tEl.innerHTML = parseCanvasMarkdown(sections.tools || "### 🛠️ Real-World Tool Arsenal Taxonomy\nRefer to the Full Answer tab for categorized tool breakdown.");
+
+  const sEl = $("canvas-scoring-body");
+  if (sEl) sEl.innerHTML = parseCanvasMarkdown(sections.scoring || "### 💡 16-Mark University Exam Scoring Blueprint\nRefer to the Full Answer tab for high-scoring strategy.");
+}
+
+function extractSectionText(content, keywords) {
+  const lines = content.split("\n");
+  let captured = [];
+  let isCapturing = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const isHeader = line.startsWith("#");
+    if (isHeader) {
+      const match = keywords.some(k => line.toLowerCase().includes(k.toLowerCase()));
+      if (match) {
+        isCapturing = true;
+        captured.push(line);
+      } else if (isCapturing && (line.startsWith("# ") || line.startsWith("## "))) {
+        isCapturing = false;
+      } else if (isCapturing) {
+        captured.push(line);
+      }
+    } else if (isCapturing) {
+      captured.push(line);
+    }
+  }
+  return captured.join("\n").trim();
+}
+
+function switchCanvasTab(tabName) {
+  const tabs = document.querySelectorAll(".canvas-tab");
+  tabs.forEach(t => {
+    if (t.getAttribute("data-tab") === tabName) {
+      t.classList.add("active");
+    } else {
+      t.classList.remove("active");
+    }
+  });
+
+  const panes = [
+    { name: "full", el: $("canvas-tab-pane-full") },
+    { name: "phases", el: $("canvas-tab-pane-phases") },
+    { name: "matrix", el: $("canvas-tab-pane-matrix") },
+    { name: "tools", el: $("canvas-tab-pane-tools") },
+    { name: "scoring", el: $("canvas-tab-pane-scoring") },
+  ];
+
+  panes.forEach(p => {
+    if (p.el) {
+      if (p.name === tabName) {
+        p.el.style.display = "block";
+      } else {
+        p.el.style.display = "none";
+      }
+    }
+  });
+}
+
+function renderKnowledgeCanvasPreviewCard(data) {
+  const txEl = $("transcript");
+  if (!txEl) return;
+
+  const title = data.title || "Academic Study Guide · 16 Marks";
+  const existingCard = txEl.querySelector(".knowledge-canvas-preview-card:last-child");
+  if (existingCard && existingCard.dataset.title === title) {
+    // Already displayed recently, do not duplicate
+    return;
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = "line friday knowledge-canvas-preview-card";
+  wrap.dataset.title = title;
+  wrap.style.margin = "12px 0";
+  wrap.style.padding = "16px 18px";
+  wrap.style.background = "linear-gradient(135deg, rgba(20, 12, 16, 0.95), rgba(15, 23, 42, 0.95))";
+  wrap.style.border = "1px solid rgba(229, 25, 36, 0.55)";
+  wrap.style.borderRadius = "10px";
+  wrap.style.boxShadow = "0 8px 30px rgba(229, 25, 36, 0.25)";
+
+  const lines = (data.content || "").split("\n").length;
+
+  wrap.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(229, 25, 36, 0.25); padding-bottom: 8px; margin-bottom: 8px;">
+      <div style="font-weight: 800; color: #FF3344; font-size: 13.5px; letter-spacing: 0.05em; display: flex; align-items: center; gap: 8px;">
+        ⚡ SPIDER-SUIT KNOWLEDGE CANVAS // ${title}
+      </div>
+      <div style="font-size: 11px; color: #38BDF8; font-weight: 700;">📊 ${lines} Lines</div>
+    </div>
+    <div style="font-size: 12.5px; color: #E2E8F0; margin-bottom: 10px; line-height: 1.5;">
+      <em>"${data.voice_summary || '16-மார்க் விரிவான ஸ்டடி கைடை ஸ்கிரீன்ல பிரொஜெக்ட் பண்ணிட்டேன் Sir!'}"</em>
+    </div>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <button class="canvas-btn primary" onclick="renderKnowledgeCanvasModal(currentKnowledgeCanvasData)">🖥️ Open Holographic Canvas Screen</button>
+      <button class="canvas-btn" onclick="navigator.clipboard.writeText(currentKnowledgeCanvasData.content); setStatus('Copied full guide to clipboard!');">📋 Copy Markdown</button>
+    </div>
+  `;
+  txEl.appendChild(wrap);
+  txEl.scrollTop = txEl.scrollHeight;
+}
+
+function triggerRepoDeepAnalysis(repoName) {
+  if (!repoName) return;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({
+      type: "chat_message",
+      text: `Analyze GitHub repository ${repoName}`
+    }));
+    setStatus(`Requesting deep analysis for ${repoName}...`);
+  }
+}
 
 function handlePlay(cmd) {
+
+  if (cmd.action === "github_analysis_screen") {
+    renderGitHubAnalysisModal(cmd.data || cmd);
+    return;
+  }
+
+  if (cmd.action === "project_knowledge_canvas" || cmd.action === "knowledge_canvas") {
+    renderKnowledgeCanvasModal(cmd.data || cmd);
+    return;
+  }
 
 
 
@@ -1734,20 +2424,19 @@ function handlePlay(cmd) {
 
     const spContainer = $("spotify-container");
 
+    if (cmd.spotify.source === "youtube") {
+      if (spContainer) {
+        spContainer.style.display = "none";
+      }
+      const title = cmd.spotify.title || cmd.value || "Song";
+      const ytUrl = cmd.spotify.spotify_url || "https://www.youtube.com";
+      nowEl.innerHTML = `playing on YouTube - <strong>${title}</strong> <a href="${ytUrl}" target="_blank" style="margin-left: 8px; color: var(--spidey-red); text-decoration: underline; font-weight: bold;">▶ Open in YouTube</a>`;
+      return;
+    }
 
-
-    if (spContainer) {
-
-
-
+    if (spContainer && cmd.spotify.embed_url) {
       spContainer.style.display = "block";
-
-
-
       spContainer.innerHTML = `<iframe src="${cmd.spotify.embed_url}" width="100%" height="152" frameborder="0" allowtransparency="true" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
-
-
-
     }
 
 
@@ -2056,6 +2745,21 @@ function handlePlay(cmd) {
 
 
 
+  else if (cmd.action === "open_mail_drawer") {
+    if (typeof openMailDrawer === "function") openMailDrawer(cmd.filter || "urgent");
+  }
+  else if (cmd.action === "open_career_drawer") {
+    if (typeof openCareerDrawer === "function") openCareerDrawer(cmd.tab || "pipeline");
+  }
+  else if (cmd.action === "open_vapt_drawer") {
+    if (typeof openVaptDrawer === "function") openVaptDrawer(cmd.tab || "recon", cmd.target);
+  }
+  else if (cmd.action === "open_sentry_drawer") {
+    if (typeof openSentryDrawer === "function") openSentryDrawer(cmd.tab || "status");
+  }
+
+
+
   else if (cmd.action === "open_code_drawer") {
 
 
@@ -2180,15 +2884,12 @@ function handlePlay(cmd) {
 
 
 
-    else {
-
-
-
-      if (typeof openAgentsMenu === "function") openAgentsMenu();
-
-
-
-    }
+    else if (ag.includes("mail") || ag.includes("email") || ag.includes("inbox") || ag.includes("gmail") || ag.includes("imap")) { if (typeof openMailDrawer === "function") openMailDrawer(); }
+    else if (ag.includes("career") || ag.includes("job") || ag.includes("pitch") || ag.includes("resume") || ag.includes("work") || ag.includes("arc")) { if (typeof openCareerDrawer === "function") openCareerDrawer(); }
+    else if (ag.includes("vapt") || ag.includes("recon") || ag.includes("pentest") || ag.includes("cyber") || ag.includes("security")) { if (typeof openVaptDrawer === "function") openVaptDrawer(); }
+    else if (ag.includes("sentry") || ag.includes("edith") || ag.includes("intruder") || ag.includes("defense")) { if (typeof openSentryDrawer === "function") openSentryDrawer(); }
+    else if (ag.includes("canvas") || ag.includes("study") || ag.includes("academic") || ag.includes("16mark")) { if (typeof openKnowledgeCanvas === "function") openKnowledgeCanvas(); }
+    else if (ag.includes("swarm") || ag.includes("hub") || ag.includes("deck")) { if (typeof openAgentsHub === "function") openAgentsHub(); }
 
 
 
@@ -3104,7 +3805,7 @@ function playVoice(buf) {
 
 
 
-    startTime = now + 0.048; // Smooth 48ms onset jitter buffer — completely eliminates playback stutter
+    startTime = now + 0.050; // Stable 50ms onset jitter buffer — zero stutter audio
 
 
 
@@ -3112,7 +3813,7 @@ function playVoice(buf) {
 
 
 
-    startTime = now + 0.016; // Catchup without clicking
+    startTime = now + 0.035; // Catchup without clicking or buffer underrun
 
 
 
@@ -3629,14 +4330,14 @@ function connect() {
 
 
   const sessionToken = localStorage.getItem("spidy_session") || "";
-
-
-
-  const savedPin = !sessionToken ? (localStorage.getItem("spidy_pin") || "") : "";
-
-
-
-  const authQuery = savedPin ? `&pin=${encodeURIComponent(savedPin)}` : "";
+  const savedMasterKey = localStorage.getItem("spidy_master_key") || localStorage.getItem("spidy_pin") || "";
+  let authQuery = "";
+  if (sessionToken) {
+    authQuery += `&session=${encodeURIComponent(sessionToken)}`;
+  }
+  if (savedMasterKey) {
+    authQuery += `&master_key=${encodeURIComponent(savedMasterKey)}&pin=${encodeURIComponent(savedMasterKey)}`;
+  }
 
 
 
@@ -3684,7 +4385,7 @@ function connect() {
 
 
 
-  const selectedEngine = engineSelect ? engineSelect.value : (localStorage.getItem("spidy_engine") || "ollama");
+  const selectedEngine = engineSelect ? engineSelect.value : (localStorage.getItem("spidy_engine") || "gemini");
 
 
 
@@ -4307,6 +5008,9 @@ function connect() {
 
 
 
+    else if (m.type === "camera_status") {
+      handleCameraPreviewUpdate(m.active);
+    }
     else if (m.type === "vision_status") {
 
 
@@ -4328,6 +5032,39 @@ function connect() {
 
 
     }
+    else if (m.type === "volume_status") {
+      if (!isUserAdjustingVolume && m.volume !== undefined) {
+        const volTxt = $("vol-text");
+        const volFill = $("vol-bar-fill");
+        const volPill = $("volume-badge");
+        if (volTxt && volFill) {
+          if (m.muted) {
+            volTxt.textContent = "MUTED";
+            volFill.style.width = "0%";
+            if (volPill) {
+              volPill.style.color = "var(--spidey-red)";
+              volPill.style.borderColor = "var(--spidey-red)";
+              volPill.style.boxShadow = "0 0 10px rgba(229, 25, 36, 0.4)";
+            }
+          } else {
+            const safe = Math.max(0, Math.min(100, Math.round(m.volume)));
+            volTxt.textContent = `${safe}%`;
+            volFill.style.width = `${safe}%`;
+            if (volPill) {
+              volPill.style.color = "var(--spidey-cyan)";
+              volPill.style.borderColor = "rgba(0, 229, 255, 0.35)";
+              volPill.style.boxShadow = "0 0 14px rgba(0, 229, 255, 0.4)";
+            }
+          }
+        }
+      }
+    }
+    else if (m.type === "brightness_status") {
+      if (!isUserAdjustingBrightness && m.brightness !== undefined) {
+        updateBrightnessUI(m.brightness);
+      }
+    }
+
 
 
 
@@ -4336,6 +5073,18 @@ function connect() {
 
 
       handleSpiderSenseAlert(m);
+
+
+
+    }
+
+
+
+    else if (m.type === "mail_alert") {
+
+
+
+      handleMailAlert(m);
 
 
 
@@ -4380,6 +5129,10 @@ function connect() {
 
 
     else if (m.type === "play") handlePlay(m);
+
+    else if (m.type === "github_analysis_screen") renderGitHubAnalysisModal(m.data);
+
+    else if (m.type === "project_knowledge_canvas" || m.type === "knowledge_canvas") renderKnowledgeCanvasModal(m.data || m);
 
 
 
@@ -8059,11 +8812,11 @@ let userSpeechSilenceTimer = null;
 
 
 
-const SPEECH_START_RMS = 0.012;       // Calibrated threshold for natural spoken voice onset
+const SPEECH_START_RMS = 0.018;       // Calibrated threshold to reject faint background/ambient chatter onset
 
 
 
-const SPEECH_END_SILENCE_MS = 450;     // Crisp 450ms silence window — eliminates sluggish voice turnaround lag!
+const SPEECH_END_SILENCE_MS = 300;     // Crisp 300ms silence window for instant natural conversational turn-taking
 
 
 
@@ -8220,38 +8973,14 @@ async function startMic() {
 
 
             sampleRate: 16000,
-
-
-
-            echoCancellation: { ideal: true },
-
-
-
-            noiseSuppression: { ideal: true },
-
-
-
-            autoGainControl: { ideal: true },
-
-
-
-            googEchoCancellation: { ideal: true },
-
-
-
-            googAutoGainControl: { ideal: true },
-
-
-
-            googNoiseSuppression: { ideal: true },
-
-
-
-            googHighpassFilter: { ideal: true },
-
-
-
-            googTypingNoiseDetection: { ideal: true },
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            googEchoCancellation: true,
+            googAutoGainControl: true,
+            googNoiseSuppression: true,
+            googHighpassFilter: true,
+            googTypingNoiseDetection: true,
 
 
 
@@ -8660,155 +9389,38 @@ async function startMic() {
 
 
         if (speaking) {
-
-
-
-          // Robust Multi-Frame Human Voice Barge-In & Acoustic Echo Shield:
-
-
-
-          // 1. Initial 300ms grace period prevents laptop speaker DAC onset transients from falsely interrupting Friday
-
-
-
-          // 2. Requires rms >= Math.max(0.048, ambientNoiseFloor * 2.2) to distinguish direct human voice from speaker bleed
-
-
-
-          // 3. Requires 3 consecutive frames (~96ms) of sustained vocal energy to confirm intentional human interruption
-
-
-
-          // Robust Acoustic Echo Separation:
-
-
-
-          // 1. Initial 450ms grace period absorbs speaker DAC onset transients and impulse decay
-
-
-
-          // 2. High barge threshold (0.20 RMS) distinguishes loud intentional human barge-in from laptop speaker bleed
-
-
-
-          // 3. 6 consecutive frames (~192ms) guarantees complete phoneme and sentence pronunciation integrity
-
-
-
-          // Natural Voice Barge-In: responsive 150ms onset and calibrated 0.045 RMS threshold
-
-
-
-          // Robust Acoustic Echo Separation: 450ms DAC grace period + 0.18 RMS speaker bleed shield
-          const isGracePeriod = (Date.now() - speechStartTime < 450);
-          const dynamicBargeThreshold = Math.max(0.18, ambientNoiseFloor * 3.5);
-
-          const i16W = new Int16Array(pcm);
-          let peakW = 0;
-          for (let i = 0; i < i16W.length; i++) {
-            const val = Math.abs(i16W[i]);
-            if (val > peakW) peakW = val;
-          }
-          const crestW = peakW / (rms * 32768 + 1e-5);
-          const isTransientW = (crestW > 6.5);
-          const isHarmonicW = checkVoicePeriodicity(i16W);
-
-          // Table taps, keyboard clatter, outside transients, or Friday's speaker bleed are strictly rejected!
-          // Only sustained human vocal harmonics exceeding 0.18 RMS trigger intentional Voice Barge-In:
-          if (!isGracePeriod && rms >= dynamicBargeThreshold && !isTransientW && isHarmonicW) {
-            consecutiveBargeFrames++;
-            if (consecutiveBargeFrames >= 6) {
-
-
-
-              consecutiveBargeFrames = 0;
-
-
-
-              turnRole = null;
-
-
-
-              speaking = false;
-
-
-
-              serverTurnActive = false;
-
-
-
-              stopVoice(); // Shuts down Friday audio output immediately
-
-
-
-              try { ws.send(JSON.stringify({ type: "interrupted" })); } catch {}
-
-
-
-              setOrb("listening");
-
-
-
-              const sPill = document.getElementById("mission-status-label");
-
-
-
-              if (sPill) sPill.textContent = "LISTENING";
-
-
-
-              userSpeakingActivity = true;
-
-
-
-              if (userSpeechSilenceTimer) {
-
-
-
-                clearTimeout(userSpeechSilenceTimer);
-
-
-
-                userSpeechSilenceTimer = null;
-
-
-
-              }
-
-
-
-              ws.send(pcm); // Stream the user's interruption speech immediately to Gemini Live!
-
-
-
-              return;
-
-
-
-            }
-
-
-
-          } else {
-
-
-
+          // Acoustic Interruption / Barge-In Discriminator with Ambient Noise Immunity:
+          // 1. Initial 450ms grace period absorbs DAC onset impulse & speaker driver onset
+          const turnElapsed = Date.now() - speechStartTime;
+          if (turnElapsed < 450) {
             consecutiveBargeFrames = 0;
-
-
-
+            return;
           }
 
+          // 2. High-Confidence Direct User Voice Threshold:
+          // Background noise (fan hum, AC, keyboard typing) is low or transient.
+          // True intentional user speech directly into the mic produces sustained vocal energy:
+          const interruptionThreshold = Math.max(0.18, ambientNoiseFloor * 4.8);
 
-
-          // While Friday is speaking: SHIELD Gemini Live from laptop speaker bleed
-
-
-
+          if (rms >= interruptionThreshold) {
+            consecutiveBargeFrames++;
+            // Require 6 consecutive frames (~192ms) of sustained vocal energy to reject isolated noise spikes and speaker bleed
+            if (consecutiveBargeFrames >= 6) {
+              console.log(`[Barge-In] Intentional vocal interruption detected (RMS: ${rms.toFixed(4)} >= ${interruptionThreshold.toFixed(4)} over ${consecutiveBargeFrames} frames). Stopping speech.`);
+              stopVoice();
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                try {
+                  ws.send(JSON.stringify({ type: "interrupted" }));
+                } catch (e) {}
+                ws.send(pcm);
+              }
+              setOrb("listening");
+              setStatus("INTERRUPTED — LISTENING...");
+            }
+          } else {
+            consecutiveBargeFrames = 0;
+          }
           return;
-
-
-
         }
 
 
@@ -9214,136 +9826,31 @@ async function startMic() {
 
 
         if (speaking) {
-
-
-
-          // Robust Acoustic Echo Separation (ScriptProcessor fallback):
-
-
-
-          // Natural Voice Barge-In: responsive 150ms onset and calibrated 0.045 RMS threshold
-
-
-
-          // Robust Acoustic Echo Separation: 450ms DAC grace period + 0.18 RMS speaker bleed shield
-          const isGracePeriod = (Date.now() - speechStartTime < 450);
-
-          const dynamicBargeThreshold = Math.max(0.18, ambientNoiseFloor * 3.5);
-
-
-
-          let peakSP = 0;
-
-          for (let i = 0; i < int16.length; i++) {
-
-            const val = Math.abs(int16[i]);
-
-            if (val > peakSP) peakSP = val;
-
-          }
-
-          const crestSP = peakSP / (rms * 32768 + 1e-5);
-          const isTransientSP = (crestSP > 6.5);
-          const isHarmonicSP = checkVoicePeriodicity(int16);
-
-
-
-          if (!isGracePeriod && rms >= dynamicBargeThreshold && !isTransientSP && isHarmonicSP) {
-
-
-
-            consecutiveBargeFrames++;
-
-
-
-            if (consecutiveBargeFrames >= 6) {
-
-
-
-              consecutiveBargeFrames = 0;
-
-
-
-              turnRole = null;
-
-
-
-              speaking = false;
-
-
-
-              serverTurnActive = false;
-
-
-
-              stopVoice();
-
-
-
-              try { ws.send(JSON.stringify({ type: "interrupted" })); } catch {}
-
-
-
-              setOrb("listening");
-
-
-
-              const sPill = document.getElementById("mission-status-label");
-
-
-
-              if (sPill) sPill.textContent = "LISTENING";
-
-
-
-              userSpeakingActivity = true;
-
-
-
-              if (userSpeechSilenceTimer) {
-
-
-
-                clearTimeout(userSpeechSilenceTimer);
-
-
-
-                userSpeechSilenceTimer = null;
-
-
-
-              }
-
-
-
-              ws.send(cleanBuf);
-
-
-
-              return;
-
-
-
-            }
-
-
-
-          } else {
-
-
-
+          // Acoustic Interruption / Barge-In Discriminator with Ambient Noise Immunity:
+          const turnElapsed = Date.now() - speechStartTime;
+          if (turnElapsed < 450) {
             consecutiveBargeFrames = 0;
-
-
-
+            return;
           }
-
-
-
+          const interruptionThreshold = Math.max(0.18, ambientNoiseFloor * 4.8);
+          if (rms >= interruptionThreshold) {
+            consecutiveBargeFrames++;
+            if (consecutiveBargeFrames >= 6) {
+              console.log(`[Barge-In] Intentional vocal interruption detected (RMS: ${rms.toFixed(4)} >= ${interruptionThreshold.toFixed(4)} over ${consecutiveBargeFrames} frames). Stopping speech.`);
+              stopVoice();
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                try {
+                  ws.send(JSON.stringify({ type: "interrupted" }));
+                } catch (e) {}
+                ws.send(cleanBuf);
+              }
+              setOrb("listening");
+              setStatus("INTERRUPTED — LISTENING...");
+            }
+          } else {
+            consecutiveBargeFrames = 0;
+          }
           return;
-
-
-
         }
 
 
@@ -9561,6 +10068,7 @@ function go() {
 
 
   isLiveSessionActive = true;
+  try { sessionStorage.setItem("spidy_live_active", "1"); } catch {}
 
 
 
@@ -9657,6 +10165,7 @@ function muteSuit() {
 
 
   isLiveSessionActive = false;
+  try { sessionStorage.removeItem("spidy_live_active"); } catch {}
 
 
 
@@ -10369,197 +10878,12 @@ let currentLocalAudio = null;
 
 
 function speakViaBrowserSynthesis(text, onComplete) {
-
-
-
-  if (!window.speechSynthesis) {
-
-
-
-    if (onComplete) onComplete();
-
-
-
-    return;
-
-
-
+  // Suppress legacy browser SAPI synthesis to guarantee 100% unified voice persona consistency
+  console.log("Legacy browser speech synthesis suppressed for voice consistency.");
+  if (window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
   }
-
-
-
-  speaking = true;
-
-
-
-  serverTurnActive = true;
-
-
-
-  speechStartTime = Date.now();
-
-
-
-  setOrb("speaking");
-
-
-
-  setStatus("FRIDAY Speaking...");
-
-
-
-
-
-
-
-  const isTamil = /[\u0B80-\u0BFF]/.test(text);
-
-
-
-  const isHindi = /[\u0900-\u097F]/.test(text);
-
-
-
-
-
-
-
-  const utter = new SpeechSynthesisUtterance(text);
-
-
-
-  utter.rate = 1.0;
-
-
-
-  if (isTamil) utter.lang = "ta-IN";
-
-
-
-  else if (isHindi) utter.lang = "hi-IN";
-
-
-
-  else utter.lang = "en-US";
-
-
-
-
-
-
-
-  const voices = window.speechSynthesis.getVoices();
-
-
-
-  if (isTamil) {
-
-
-
-    const v = voices.find(v => v.lang.startsWith("ta") || v.name.toLowerCase().includes("tamil"));
-
-
-
-    if (v) utter.voice = v;
-
-
-
-  } else if (isHindi) {
-
-
-
-    const v = voices.find(v => v.lang.startsWith("hi") || v.name.toLowerCase().includes("hindi"));
-
-
-
-    if (v) utter.voice = v;
-
-
-
-  }
-
-
-
-
-
-
-
-  // Chrome keep-alive interval to prevent 15-second speech cut-off bug
-
-
-
-  let keepAlive = setInterval(() => {
-
-
-
-    if (!window.speechSynthesis.speaking) {
-
-
-
-      clearInterval(keepAlive);
-
-
-
-    } else {
-
-
-
-      window.speechSynthesis.pause();
-
-
-
-      window.speechSynthesis.resume();
-
-
-
-    }
-
-
-
-  }, 5000);
-
-
-
-
-
-
-
-  const onEndOrError = () => {
-
-
-
-    clearInterval(keepAlive);
-
-
-
-    if (onComplete) onComplete();
-
-
-
-  };
-
-
-
-
-
-
-
-  utter.onend = onEndOrError;
-
-
-
-  utter.onerror = onEndOrError;
-
-
-
-
-
-
-
-  window.speechSynthesis.speak(utter);
-
-
-
+  if (onComplete) onComplete();
 }
 
 
@@ -10792,7 +11116,7 @@ async function speakTextAloud(text) {
 
 
 
-        console.warn("Audio playback error, falling back to browser speech synthesis:", err);
+        console.warn("Audio playback error:", err);
 
 
 
@@ -10804,7 +11128,7 @@ async function speakTextAloud(text) {
 
 
 
-        speakViaBrowserSynthesis(text, finishSpeaking);
+        finishSpeaking();
 
 
 
@@ -10824,7 +11148,7 @@ async function speakTextAloud(text) {
 
 
 
-      speakViaBrowserSynthesis(text, finishSpeaking);
+      finishSpeaking();
 
 
 
@@ -10840,7 +11164,7 @@ async function speakTextAloud(text) {
 
 
 
-    speakViaBrowserSynthesis(text, finishSpeaking);
+    finishSpeaking();
 
 
 
@@ -12312,7 +12636,7 @@ if (engineSelectEl) {
 
 
 
-  const savedEngine = localStorage.getItem("spidy_engine") || "ollama";
+  const savedEngine = localStorage.getItem("spidy_engine") || "gemini";
 
 
 
@@ -12664,6 +12988,13 @@ async function setSystemVolumeDirectly(val, action = "set_volume") {
 
 
 
+  // Instant zero-latency WebSocket volume dispatch
+  if (typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN) {
+    try {
+      ws.send(JSON.stringify({ type: "set_volume", volume: action === "mute" ? 0 : Math.max(0, Math.min(100, Math.round(val))) }));
+    } catch (_) {}
+  }
+
   if (volumeUpdateDebounceTimer) clearTimeout(volumeUpdateDebounceTimer);
 
 
@@ -12864,7 +13195,7 @@ if (volDownBtn) {
 
 
 
-    setSystemVolumeDirectly(target, "volume_down");
+    setSystemVolumeDirectly(target, "set_volume");
 
 
 
@@ -12916,7 +13247,7 @@ if (volUpBtn) {
 
 
 
-    setSystemVolumeDirectly(target, "volume_up");
+    setSystemVolumeDirectly(target, "set_volume");
 
 
 
@@ -13204,6 +13535,13 @@ async function setSystemBrightnessDirectly(val, action = "set_brightness", delta
 
 
 
+  // Instant zero-latency WebSocket brightness dispatch
+  if (typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN) {
+    try {
+      ws.send(JSON.stringify({ type: "set_brightness", level: Math.max(0, Math.min(100, Math.round(val))) }));
+    } catch (_) {}
+  }
+
   if (brightnessUpdateDebounceTimer) clearTimeout(brightnessUpdateDebounceTimer);
 
 
@@ -13428,7 +13766,7 @@ if (brightDownBtn) {
 
 
 
-    setSystemBrightnessDirectly(target, "brightness_down", 10);
+    setSystemBrightnessDirectly(target, "set_brightness");
 
 
 
@@ -13468,7 +13806,7 @@ if (brightUpBtn) {
 
 
 
-    setSystemBrightnessDirectly(target, "brightness_up", 10);
+    setSystemBrightnessDirectly(target, "set_brightness");
 
 
 
@@ -14142,11 +14480,14 @@ async function initRealtimeTelemetry() {
 
 initRealtimeTelemetry();
 
-
-
-
-
-
+// Fallback interval ensures real-time telemetry updates even when WebSocket is reconnecting
+if (!window._telemetryFallbackTimer) {
+  window._telemetryFallbackTimer = setInterval(() => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      initRealtimeTelemetry();
+    }
+  }, 1000);
+}
 
 // ---------- Friday Real-Time Clock & Auto-Shutdown Monitor HUD ----------
 
@@ -14873,17 +15214,14 @@ async function startScreenVision() {
 
 
     visionStream = await navigator.mediaDevices.getDisplayMedia({
-
-
-
-      video: { cursor: "always", frameRate: { max: 5 } },
-
-
-
+      video: {
+        cursor: "always",
+        displaySurface: "monitor",
+        width: { ideal: 1920, max: 1920 },
+        height: { ideal: 1080, max: 1080 },
+        frameRate: { ideal: 5, max: 10 }
+      },
       audio: false
-
-
-
     });
 
 
@@ -14980,47 +15318,19 @@ async function startScreenVision() {
 
 
 
-      const w = Math.min(visionPipVideo.videoWidth, 800);
-
-
-
-      const h = Math.round((w / (visionPipVideo.videoWidth || 1)) * visionPipVideo.videoHeight);
-
-
-
+      const w = Math.min(visionPipVideo.videoWidth || 1920, 1024);
+      const h = Math.round((w / (visionPipVideo.videoWidth || 1)) * (visionPipVideo.videoHeight || 1080));
       offscreenCanvas.width = w;
-
-
-
       offscreenCanvas.height = h;
-
-
-
+      offscreenCtx.imageSmoothingEnabled = true;
+      offscreenCtx.imageSmoothingQuality = "medium";
       offscreenCtx.drawImage(visionPipVideo, 0, 0, w, h);
-
-
-
       const dataUrl = offscreenCanvas.toDataURL("image/jpeg", 0.65);
-
-
-
       const base64Data = dataUrl.split(",")[1];
-
-
-
       if (base64Data) {
-
-
-
-        ws.send(JSON.stringify({ type: "video_frame", data: base64Data }));
-
-
-
+        ws.send(JSON.stringify({ type: "video_frame", source: "screen", data: base64Data }));
       }
-
-
-
-    }, 1200);
+    }, 1500);
 
 
 
@@ -15028,7 +15338,9 @@ async function startScreenVision() {
 
 
 
-    addLine("friday", "👁️ Live Screen Vision stream active. I am visually monitoring your display.");
+    if (typeof appendHubLog === "function") {
+      appendHubLog("👁️ Live Screen Vision stream active. Display monitoring online.", "info");
+    }
 
 
 
@@ -15119,6 +15431,30 @@ function stopScreenVision() {
 
 
 
+
+function handleCameraPreviewUpdate(active) {
+  let pip = document.getElementById("webcam-pip-badge");
+  if (!pip) {
+    pip = document.createElement("div");
+    pip.id = "webcam-pip-badge";
+    pip.className = "vision-pip-badge";
+    pip.style.cssText = "display: none; position: fixed; top: 80px; left: 24px; width: 220px; height: 130px; border: 2px solid rgba(0, 230, 255, 0.85); box-shadow: 0 0 16px rgba(0, 230, 255, 0.4); border-radius: 8px; overflow: hidden; z-index: 9999; background: #000;";
+    pip.title = "Live Webcam Feed";
+    pip.innerHTML = `<video id="webcam-pip-video" autoplay muted playsinline style="width: 100%; height: 100%; object-fit: cover;"></video><span class="vision-pip-label" style="position: absolute; bottom: 4px; left: 6px; background: rgba(0, 180, 255, 0.85); font-size: 10px; padding: 2px 6px; border-radius: 3px; font-weight: 700; color: #fff;">📹 WEBCAM ACTIVE</span>`;
+    document.body.appendChild(pip);
+  }
+  const video = document.getElementById("webcam-pip-video");
+  if (active) {
+    if (biometricWebcamStream && video) {
+      video.srcObject = biometricWebcamStream;
+    }
+    pip.style.display = "block";
+    if (typeof appendHubLog === "function") appendHubLog("📹 Live Webcam HUD preview active", "info");
+  } else {
+    pip.style.display = "none";
+    if (typeof appendHubLog === "function") appendHubLog("📹 Live Webcam HUD preview closed", "info");
+  }
+}
 
 function handleVisionStatusUpdate(active) {
 
@@ -15420,30 +15756,18 @@ function initWakeWordRecognizer() {
 
 
 
-  if (selectedLang === "en-US") {
-
-
-
+  if (selectedLang === "ta-IN") {
+    wakeRecognizer.lang = "ta-IN";
+  } else if (selectedLang === "en-US") {
     wakeRecognizer.lang = "en-US";
-
-
-
   } else if (selectedLang === "en-GB") {
-
-
-
     wakeRecognizer.lang = "en-GB";
-
-
-
+  } else if (selectedLang === "te-IN") {
+    wakeRecognizer.lang = "te-IN";
+  } else if (selectedLang === "hi-IN") {
+    wakeRecognizer.lang = "hi-IN";
   } else {
-
-
-
     wakeRecognizer.lang = "en-IN";
-
-
-
   }
 
 
@@ -15956,26 +16280,20 @@ if (wakeWordBtn) {
 
 
 
-// Auto-activate saved wake word state on startup
+// Auto-activate saved wake word or live session state on startup
+const shouldRestoreLive = (typeof sessionStorage !== "undefined" && sessionStorage.getItem("spidy_live_active") === "1");
 
-
-
-if (wakeWordActive) {
-
-
-
+if (shouldRestoreLive) {
   setTimeout(() => {
-
-
-
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      console.log("Restoring active Friday live session across refresh...");
+      go();
+    }
+  }, 400);
+} else if (wakeWordActive) {
+  setTimeout(() => {
     if (wakeWordActive && !isLiveSessionActive) initWakeWordRecognizer();
-
-
-
-  }, 1000);
-
-
-
+  }, 800);
 }
 
 
@@ -37073,53 +37391,21 @@ function handleSelfHealingRealtimeAlert(msg) {
 
 
 function handleTypingAuthorizationRequest(msg) {
-
-
-
   console.log("🔒 System Typing Authorization Request received:", msg);
-
-
-
   if (typeof playSuitSFX === "function") playSuitSFX("lock-on");
-
-
-
   if (typeof triggerSpiderSense === "function") triggerSpiderSense();
-
-
-
-  const alertText = `🔒 SYSTEM TYPING AUTHORIZATION: Staged typing into ${msg.target || 'target window'}: "${msg.text_preview}". Say "confirm" or "proceed" to authorize, or "cancel" to reject.`;
-
-
-
-  addLine("friday", alertText);
-
-
-
+  const pill = document.getElementById("mission-status-label");
+  if (pill) pill.textContent = `AUTH REQUIRED: TYPE "${(msg.text_preview || '').substring(0, 18)}"`;
 }
 
-
-
-
-
-
-
 function handleTypingCompleted(msg) {
-
-
-
   console.log("✅ System Typing Completed event:", msg);
-
-
-
   if (typeof playSuitSFX === "function") playSuitSFX("web-shooter");
-
-
-
-  addLine("friday", `✅ System typing completed: ${msg.chars_typed || 0} characters dispatched to ${msg.target || 'target window'}.`);
-
-
-
+  const pill = document.getElementById("mission-status-label");
+  if (pill) {
+    pill.textContent = `TYPED ${msg.chars_typed || 0} CHARS`;
+    setTimeout(() => { if (pill.textContent.startsWith("TYPED")) pill.textContent = "SYSTEM READY"; }, 2500);
+  }
 }
 
 
@@ -37873,6 +38159,11 @@ async function refreshAgentsHub(providedData) {
 
 
           else if (action === "open_trading_drawer" && typeof openTradingDrawer === "function") openTradingDrawer(true);
+          else if (action === "open_mail_drawer" && typeof openMailDrawer === "function") openMailDrawer();
+          else if (action === "open_career_drawer" && typeof openCareerDrawer === "function") openCareerDrawer();
+          else if (action === "open_vapt_drawer" && typeof openVaptDrawer === "function") openVaptDrawer();
+          else if (action === "open_sentry_drawer" && typeof openSentryDrawer === "function") openSentryDrawer();
+          else if (action === "open_knowledge_canvas" && typeof openKnowledgeCanvas === "function") openKnowledgeCanvas();
 
 
 
@@ -38947,39 +39238,24 @@ let isTradingLaunching = false;
 
 
 function openTradingDrawer(autoLaunch = false) {
-
   if (!tradingDrawer) return;
-
+  tradingDrawer.style.display = "flex";
   tradingDrawer.classList.add("open");
-
   if (typeof playSuitSFX === "function") playSuitSFX("hologram");
-
   if (typeof closeAgentsMenu === "function") closeAgentsMenu();
-
-
 
   syncTradingStatus();
 
-
-
   if (autoLaunch) {
-
     launchSpidyAgent(true);
-
   }
-
 }
 
-
-
 function closeTradingDrawer() {
-
   if (!tradingDrawer) return;
-
   tradingDrawer.classList.remove("open");
-
+  tradingDrawer.style.display = "";
   if (typeof playSuitSFX === "function") playSuitSFX("click");
-
 }
 
 
@@ -40089,9 +40365,12 @@ function initSpiderDockBar() {
   const dockTrade = $("dock-btn-trading");
   if (dockTrade) {
     dockTrade.addEventListener("click", () => {
-      const tradeDrawer = $("trading-drawer");
-      if (tradeDrawer) {
-        tradeDrawer.style.display = (tradeDrawer.style.display === "none" || !tradeDrawer.style.display) ? "flex" : "none";
+      if (typeof tradingDrawer !== "undefined" && tradingDrawer) {
+        if (tradingDrawer.classList.contains("open")) {
+          closeTradingDrawer();
+        } else {
+          openTradingDrawer();
+        }
       }
     });
   }
@@ -40168,8 +40447,1248 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", () => {
     initSpiderDockBar();
     initMediaStudio();
+    initMailDrawer();
+    initGitHubAnalysisModalEvents();
   });
 } else {
   initSpiderDockBar();
   initMediaStudio();
+  initMailDrawer();
+  initGitHubAnalysisModalEvents();
+}
+
+// =========================================================================
+// FRIDAY MAIL INTELLIGENCE & TRIAGE DRAWER (PORT 8012)
+// =========================================================================
+let mailDrawer = null;
+let currentMailFilter = "urgent";
+
+function initMailDrawer() {
+  mailDrawer = document.getElementById("mail-drawer");
+  const closeBtn = document.getElementById("mail-drawer-close");
+  const syncBtn = document.getElementById("mail-sync-btn");
+  const tabUrgent = document.getElementById("tab-btn-urgent");
+  const tabUnread = document.getElementById("tab-btn-unread");
+  const tabAll = document.getElementById("tab-btn-all");
+
+  if (closeBtn) closeBtn.onclick = closeMailDrawer;
+  if (syncBtn) syncBtn.onclick = () => refreshMailInbox(true);
+
+  if (tabUrgent) tabUrgent.onclick = () => switchMailTab("urgent");
+  if (tabUnread) tabUnread.onclick = () => switchMailTab("unread");
+  if (tabAll) tabAll.onclick = () => switchMailTab("all");
+}
+
+function openMailDrawer(filterMode = "urgent") {
+  if (!mailDrawer) initMailDrawer();
+  if (!mailDrawer) return;
+
+  document.querySelectorAll(".github-drawer, .code-drawer, .rag-drawer, .scratchpad-drawer").forEach(d => {
+    if (d !== mailDrawer) d.classList.remove("open");
+  });
+
+  mailDrawer.classList.add("open");
+  document.body.classList.add("drawer-open");
+  if (typeof playSuitSFX === "function") playSuitSFX("hologram");
+  switchMailTab(filterMode);
+}
+
+function closeMailDrawer() {
+  if (!mailDrawer) return;
+  mailDrawer.classList.remove("open");
+  document.body.classList.remove("drawer-open");
+}
+
+function switchMailTab(mode) {
+  currentMailFilter = mode;
+  document.querySelectorAll(".mail-tab-btn").forEach(b => {
+    b.classList.remove("active");
+    b.style.background = "rgba(255, 255, 255, 0.05)";
+    b.style.borderColor = "rgba(255, 255, 255, 0.15)";
+    b.style.color = "#FFF";
+  });
+
+  const activeBtn = document.getElementById(`tab-btn-${mode}`);
+  if (activeBtn) {
+    activeBtn.classList.add("active");
+    if (mode === "urgent") {
+      activeBtn.style.background = "rgba(239, 68, 68, 0.2)";
+      activeBtn.style.borderColor = "#EF4444";
+      activeBtn.style.color = "#FCA5A5";
+    } else {
+      activeBtn.style.background = "rgba(0, 229, 255, 0.2)";
+      activeBtn.style.borderColor = "#00E5FF";
+      activeBtn.style.color = "#00E5FF";
+    }
+  }
+  refreshMailInbox(false, mode);
+}
+
+async function refreshMailInbox(forceSync = false, filterMode = currentMailFilter) {
+  const container = document.getElementById("mail-cards-container");
+  if (!container) return;
+
+  if (forceSync) {
+    container.innerHTML = '<div style="color: #F59E0B; text-align: center; padding: 20px; font-size: 12px;">⚡ Synchronizing with mail servers...</div>';
+    try {
+      await fetch("http://127.0.0.1:8012/api/mail/sync", { method: "POST" });
+    } catch (e) {
+      console.warn("Direct mail agent port 8012 sync notice:", e);
+    }
+  }
+
+  try {
+    const res = await fetch(`http://127.0.0.1:8012/api/mail/inbox?filter_mode=${filterMode}&limit=25`);
+    const data = await res.json();
+    if (data && data.success) {
+      renderMailCards(data.messages || []);
+      const urgentStat = document.getElementById("mail-urgent-stat");
+      const unreadStat = document.getElementById("mail-unread-stat");
+      const urgentTabCount = document.getElementById("tab-count-urgent");
+      const unreadTabCount = document.getElementById("tab-count-unread");
+
+      if (urgentStat) urgentStat.textContent = data.urgent_total || 0;
+      if (unreadStat) unreadStat.textContent = data.unread_total || 0;
+      if (urgentTabCount) urgentTabCount.textContent = data.urgent_total || 0;
+      if (unreadTabCount) unreadTabCount.textContent = data.unread_total || 0;
+
+      const modeStat = document.getElementById("mail-mode-stat");
+      if (modeStat && data.mode) {
+        modeStat.textContent = data.mode;
+        modeStat.style.color = data.mode.includes("LIVE") ? "#00E5FF" : "#F59E0B";
+      }
+    }
+  } catch (err) {
+    container.innerHTML = `<div style="color: rgba(255,255,255,0.5); text-align: center; padding: 20px; font-size: 12px;">Unable to load emails: ${err.message}</div>`;
+  }
+
+  // Update Briefing
+  try {
+    const sumRes = await fetch("http://127.0.0.1:8012/api/mail/summarize");
+    const sumData = await sumRes.json();
+    const briefingText = document.getElementById("mail-briefing-text");
+    if (briefingText && sumData && sumData.briefing_text) {
+      briefingText.textContent = sumData.briefing_text;
+    }
+  } catch (_) {}
+}
+
+function renderMailCards(messages) {
+  const container = document.getElementById("mail-cards-container");
+  if (!container) return;
+  if (!messages || messages.length === 0) {
+    container.innerHTML = '<div style="color: rgba(255,255,255,0.4); text-align: center; padding: 30px; font-size: 12px;">No correspondence matching this filter.</div>';
+    return;
+  }
+
+  container.innerHTML = messages.map(m => {
+    const isUrgent = m.priority_level === "URGENT";
+    const isAction = m.priority_level === "ACTION_REQUIRED";
+    const borderColor = isUrgent ? "rgba(239, 68, 68, 0.6)" : (isAction ? "rgba(245, 158, 11, 0.5)" : "rgba(88, 166, 255, 0.3)");
+    const tagBg = isUrgent ? "rgba(239, 68, 68, 0.2)" : (isAction ? "rgba(245, 158, 11, 0.2)" : "rgba(88, 166, 255, 0.15)");
+    const tagColor = isUrgent ? "#F87171" : (isAction ? "#FBBF24" : "#60A5FA");
+    const tagLabel = isUrgent ? "🔴 URGENT" : (isAction ? "🟡 ACTION REQUIRED" : "🔵 NORMAL");
+
+    return `
+      <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid ${borderColor}; border-radius: 8px; padding: 12px; transition: transform 0.2s ease;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="background: ${tagBg}; color: ${tagColor}; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.05em;">${tagLabel}</span>
+          <span style="font-size: 11px; color: #8B949E;">${m.date_str || "Recently"}</span>
+        </div>
+        <div style="font-size: 13px; font-weight: 700; color: #F3F4F6; margin-bottom: 4px;">${escapeHtml(m.subject || "(No Subject)")}</div>
+        <div style="font-size: 11px; color: #9CA3AF; margin-bottom: 6px;">From: <strong style="color: #E5E7EB;">${escapeHtml(m.sender_name || m.sender)}</strong></div>
+        <div style="font-size: 12px; color: #D1D5DB; background: rgba(0,0,0,0.25); padding: 6px 8px; border-radius: 4px; margin-bottom: 8px; line-height: 1.4;">${escapeHtml(m.snippet || "")}</div>
+        ${m.action_item ? `<div style="font-size: 11px; color: #F59E0B; margin-bottom: 8px;"><strong>⚡ Action:</strong> ${escapeHtml(m.action_item)}</div>` : ""}
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button onclick="handleMarkMailRead(${m.uid})" style="background: transparent; border: 1px solid rgba(255,255,255,0.2); color: #9CA3AF; border-radius: 4px; padding: 3px 8px; font-size: 10px; cursor: pointer;">✓ Mark Read</button>
+          <button onclick="handleQuickDraftReply(${m.uid})" style="background: rgba(0, 229, 255, 0.15); border: 1px solid #00E5FF; color: #00E5FF; border-radius: 4px; padding: 3px 10px; font-size: 10px; font-weight: 700; cursor: pointer;">✍️ Draft Reply</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function handleMailAlert(m) {
+  if (typeof triggerSpiderSense === "function") triggerSpiderSense();
+  if (typeof playSuitSFX === "function") playSuitSFX("alert");
+  if (typeof openMailDrawer === "function") openMailDrawer("urgent");
+}
+
+async function handleMarkMailRead(uid) {
+  try {
+    await fetch("http://127.0.0.1:8012/api/mail/mark_read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uid })
+    });
+    refreshMailInbox(false);
+  } catch (e) {
+    console.error("Failed to mark email read:", e);
+  }
+}
+
+async function handleQuickDraftReply(uid) {
+  try {
+    const res = await fetch("http://127.0.0.1:8012/api/mail/draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uid, instructions: "Acknowledge receipt and confirm action." })
+    });
+    const data = await res.json();
+    if (data && data.success) {
+      alert(`Draft Ready for ${data.to}:\n\nSubject: ${data.subject}\n\n${data.draft_body}`);
+    }
+  } catch (e) {
+    console.error("Draft generation failed:", e);
+  }
+}
+
+// ============================================================================
+// Top-Bar Quick Navigation & Agents Menu Wiring
+// ============================================================================
+function initAgentQuickNav() {
+  const qVapt = document.getElementById("quick-btn-vapt");
+  const qCareer = document.getElementById("quick-btn-career");
+  const qMail = document.getElementById("quick-btn-mail");
+  const qSentry = document.getElementById("quick-btn-sentry");
+  const qCanvas = document.getElementById("quick-btn-canvas");
+
+  if (qVapt) qVapt.onclick = () => openVaptDrawer("recon");
+  if (qCareer) qCareer.onclick = () => openCareerDrawer("pipeline");
+  if (qMail) qMail.onclick = () => openMailDrawer("urgent");
+  if (qSentry) qSentry.onclick = () => openSentryDrawer("status");
+  if (qCanvas) qCanvas.onclick = () => { if (typeof openKnowledgeCanvas === "function") openKnowledgeCanvas("Penetration Testing & VAPT"); };
+
+  const mVapt = document.getElementById("menu-item-vapt");
+  const mCareer = document.getElementById("menu-item-career");
+  const mMail = document.getElementById("menu-item-mail");
+  const mSentry = document.getElementById("menu-item-sentry");
+  const mCanvas = document.getElementById("menu-item-canvas");
+  const mSwarm = document.getElementById("menu-item-swarm-hub");
+
+  if (mVapt) mVapt.onclick = () => { if (typeof closeAgentsMenu === "function") closeAgentsMenu(); openVaptDrawer("recon"); };
+  if (mCareer) mCareer.onclick = () => { if (typeof closeAgentsMenu === "function") closeAgentsMenu(); openCareerDrawer("pipeline"); };
+  if (mMail) mMail.onclick = () => { if (typeof closeAgentsMenu === "function") closeAgentsMenu(); openMailDrawer("urgent"); };
+  if (mSentry) mSentry.onclick = () => { if (typeof closeAgentsMenu === "function") closeAgentsMenu(); openSentryDrawer("status"); };
+  if (mCanvas) mCanvas.onclick = () => { if (typeof closeAgentsMenu === "function") closeAgentsMenu(); if (typeof openKnowledgeCanvas === "function") openKnowledgeCanvas("Penetration Testing & VAPT"); };
+  if (mSwarm) mSwarm.onclick = () => { if (typeof closeAgentsMenu === "function") closeAgentsMenu(); if (typeof openAgentsHub === "function") openAgentsHub(); };
+}
+
+// ============================================================================
+// 1. CAREER HUNTER & RECRUITER PITCH DRAWER CONTROLLER (PORT 8013)
+// ============================================================================
+let careerDrawer = null;
+let currentCareerTab = "pipeline";
+let cachedCareerData = null;
+
+function initCareerDrawer() {
+  careerDrawer = document.getElementById("career-drawer");
+  const closeBtn = document.getElementById("career-drawer-close");
+  const syncBtn = document.getElementById("career-sync-btn");
+
+  if (closeBtn) closeBtn.onclick = closeCareerDrawer;
+  if (syncBtn) syncBtn.onclick = () => refreshCareerPipeline(true);
+
+  const tabPipeline = document.getElementById("tab-btn-career-pipeline");
+  const tabPitch = document.getElementById("tab-btn-career-pitch");
+  const tabResume = document.getElementById("tab-btn-career-resume");
+  const tabWinter = document.getElementById("tab-btn-career-winterarc");
+
+  if (tabPipeline) tabPipeline.onclick = () => switchCareerTab("pipeline");
+  if (tabPitch) tabPitch.onclick = () => switchCareerTab("pitch");
+  if (tabResume) tabResume.onclick = () => switchCareerTab("resume");
+  if (tabWinter) tabWinter.onclick = () => switchCareerTab("winterarc");
+}
+
+function openCareerDrawer(tab = "pipeline") {
+  if (!careerDrawer) initCareerDrawer();
+  if (!careerDrawer) return;
+
+  document.querySelectorAll(".github-drawer, .code-drawer, .rag-drawer, .scratchpad-drawer, .mail-drawer, .vapt-drawer, .sentry-drawer").forEach(d => {
+    if (d !== careerDrawer) d.classList.remove("open");
+  });
+
+  careerDrawer.classList.add("open");
+  document.body.classList.add("drawer-open");
+  if (typeof playSuitSFX === "function") playSuitSFX("hologram");
+  switchCareerTab(tab);
+}
+
+function closeCareerDrawer() {
+  if (!careerDrawer) return;
+  careerDrawer.classList.remove("open");
+  document.body.classList.remove("drawer-open");
+}
+
+function switchCareerTab(tab) {
+  currentCareerTab = tab;
+  document.querySelectorAll(".career-tab-btn").forEach(b => {
+    b.classList.remove("active");
+    b.style.background = "rgba(255, 255, 255, 0.05)";
+    b.style.borderColor = "rgba(255, 255, 255, 0.15)";
+    b.style.color = "#FFF";
+  });
+
+  const activeBtn = document.getElementById(`tab-btn-career-${tab}`);
+  if (activeBtn) {
+    activeBtn.classList.add("active");
+    activeBtn.style.background = "rgba(16, 185, 129, 0.2)";
+    activeBtn.style.borderColor = "#10B981";
+    activeBtn.style.color = "#34D399";
+  }
+
+  if (cachedCareerData) {
+    renderCareerTabContent(tab, cachedCareerData);
+  } else {
+    refreshCareerPipeline(false, tab);
+  }
+}
+
+async function refreshCareerPipeline(forceSync = false, targetTab = currentCareerTab) {
+  const container = document.getElementById("career-content-area");
+  if (!container) return;
+
+  if (forceSync || !cachedCareerData) {
+    container.innerHTML = '<div style="color: #34D399; text-align: center; padding: 30px; font-size: 12px;">⚡ Loading live Career Pipeline & Australian targets...</div>';
+  }
+
+  try {
+    let res = null;
+    try {
+      res = await fetch("/api/career/pipeline");
+    } catch (_) {
+      res = await fetch("http://127.0.0.1:8013/api/career/pipeline");
+    }
+    const data = await res.json();
+    if (data) {
+      cachedCareerData = data;
+      renderCareerTabContent(targetTab, data);
+
+      const rolesStat = document.getElementById("career-roles-stat");
+      if (rolesStat && data.profile && data.profile.target_roles) {
+        rolesStat.textContent = `${data.profile.target_roles.length} Roles`;
+      }
+      const targetsStat = document.getElementById("career-targets-stat");
+      if (targetsStat && data.profile && data.profile.preferences && data.profile.preferences.target_companies) {
+        targetsStat.textContent = `${data.profile.preferences.target_companies.length} Targets`;
+      }
+    }
+  } catch (err) {
+    container.innerHTML = `<div style="color: rgba(255,255,255,0.5); text-align: center; padding: 25px; font-size: 12px;">Career microservice telemetry offline: ${err.message}</div>`;
+  }
+}
+
+function renderCareerTabContent(tab, data) {
+  const container = document.getElementById("career-content-area");
+  if (!container) return;
+
+  if (tab === "pipeline") renderCareerPipeline(data, container);
+  else if (tab === "pitch") renderCareerPitch(data, container);
+  else if (tab === "resume") renderCareerResume(data, container);
+  else if (tab === "winterarc") renderCareerWinterArc(data, container);
+}
+
+function renderCareerPipeline(data, container) {
+  const pipeline = data.pipeline || {};
+  const recent = pipeline.recent_opportunities || [];
+  const aus = data.australian || {};
+  const jobBoards = aus.australian_job_boards || [];
+
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <!-- Australian Direct Targeting Banner -->
+      <div style="background: rgba(16, 185, 129, 0.08); border-left: 3px solid #10B981; padding: 10px 14px; border-radius: 0 6px 6px 0;">
+        <div style="font-size: 12px; font-weight: 800; color: #34D399; margin-bottom: 4px;">🇦🇺 TARGET: SYDNEY & AUSTRALIAN OFFENSIVE CYBER MARKET</div>
+        <div style="font-size: 11px; color: #D1D5DB; line-height: 1.4;">
+          Eligible for <strong>Australia MATES Scheme</strong> (2-year direct work stream for Indian top tech graduates). Target compensation: <strong>AUD $95,000 - $130,000 (INR 50-70 LPA)</strong>. Zero unpaid or exploitative roles.
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+          ${jobBoards.slice(0, 3).map(b => `<a href="${b.url}" target="_blank" style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #6EE7B7; text-decoration: none; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 4px;">🔗 ${escapeHtml(b.platform)}</a>`).join("")}
+        </div>
+      </div>
+
+      <!-- Tracked Jobs Stream -->
+      <div style="font-size: 11px; font-weight: 700; color: #8B949E; letter-spacing: 0.08em;">TRACKED OFFENSIVE SECURITY OPPORTUNITIES (${pipeline.total_jobs_tracked || 0})</div>
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        ${recent.length === 0 ? '<div style="color: rgba(255,255,255,0.4); font-size: 12px; padding: 10px;">No opportunities tracked yet.</div>' :
+          recent.map(j => `
+            <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 10px; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="font-size: 12.5px; font-weight: 700; color: #F3F4F6;">${escapeHtml(j.role_title || "Penetration Tester")}</div>
+                <div style="font-size: 11px; color: #9CA3AF;">🏢 <strong style="color: #6EE7B7;">${escapeHtml(j.company || "Company")}</strong> • ${escapeHtml(j.location || "Sydney / Remote")}</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="background: rgba(16, 185, 129, 0.15); color: #34D399; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px;">Score: ${(j.match_score * 100).toFixed(0)}%</span>
+                <button onclick="handleQuickGeneratePitch('${escapeHtml(j.company)}', '${escapeHtml(j.role_title)}')" style="background: rgba(0, 229, 255, 0.15); border: 1px solid #00E5FF; color: #00E5FF; border-radius: 4px; padding: 3px 8px; font-size: 10px; font-weight: 700; cursor: pointer;">⚡ Pitch</button>
+              </div>
+            </div>
+          `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderCareerPitch(data, container) {
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px;">
+        <div style="font-size: 12px; font-weight: 700; color: #34D399; margin-bottom: 8px;">⚡ INSTANT AUSTRALIAN RECRUITER COLD PITCH GENERATOR</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+          <input id="pitch-target-company" type="text" placeholder="Target Company (e.g. Assetnote, Atlassian)" value="Assetnote (Sydney)" style="background: #090D12; border: 1px solid rgba(255,255,255,0.15); color: #FFF; padding: 6px 10px; border-radius: 4px; font-size: 11px;" />
+          <input id="pitch-target-role" type="text" placeholder="Role (e.g. VAPT Intern, OffSec Engineer)" value="Offensive Security / VAPT Intern" style="background: #090D12; border: 1px solid rgba(255,255,255,0.15); color: #FFF; padding: 6px 10px; border-radius: 4px; font-size: 11px;" />
+        </div>
+        <button onclick="executeGeneratePitch()" style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: #FFF; font-weight: 700; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 11px; letter-spacing: 0.05em;">🚀 SYNTHESIZE PITCH</button>
+      </div>
+      <div id="pitch-output-box" style="background: #090D12; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 11.5px; line-height: 1.5; color: #E5E7EB; min-height: 120px; white-space: pre-wrap;">
+Click "SYNTHESIZE PITCH" to generate high-conversion outreach with zero fluff, showcasing VAPT skills, OWASP Top 10, Kali tools, and MATES scheme eligibility.
+      </div>
+    </div>
+  `;
+}
+
+async function executeGeneratePitch() {
+  const comp = document.getElementById("pitch-target-company").value || "Assetnote";
+  const role = document.getElementById("pitch-target-role").value || "VAPT Intern";
+  const output = document.getElementById("pitch-output-box");
+  output.textContent = "⚡ Synthesizing personalized high-conversion pitch...";
+
+  try {
+    const res = await fetch("/api/career/generate-pitch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company: comp, role: role })
+    });
+    const d = await res.json();
+    if (d && d.pitch) {
+      output.textContent = d.pitch;
+    } else {
+      output.textContent = `Subject: Inquiry: ${role} | Bharath K - Offensive Security & VAPT Researcher\n\nHi Recruiting Team at ${comp},\n\nI have been closely following ${comp}'s continuous security research and offensive tooling. I am a B.E. CSE Cyber Security engineer specializing in web application VAPT, OWASP Top 10 exploitation, and automated security architectures.\n\nKey Highlights:\n- Developed distributed multi-agent offensive reconnaissance engines.\n- Hands-on experience with Burp Suite Pro, Kali, Metasploit, and custom Python AST security checkers.\n- Active Winter Arc daily offensive labs on TryHackMe, PortSwigger, and Bugcrowd.\n- Eligible for the Australian MATES (Mobility Arrangement for Talented Early-professionals Scheme) 2-year direct work stream for Indian Cyber graduates.\n\nI would welcome the opportunity to discuss how I can contribute to ${comp}'s security testing operations.\n\nPortfolio & Git: https://github.com/bharath1923k-arch/FRIDAY\n\nBest regards,\nBharath K`;
+    }
+  } catch (_) {
+    output.textContent = `Subject: Offensive Security & VAPT Researcher Inquiry | ${comp}\n\nHi ${comp} Security Team,\n\nI am Bharath K, a Cyber Security engineer (B.E. 2028) targeting offensive security and VAPT operations. I specialize in vulnerability discovery across OWASP Top 10, network reconnaissance, and high-performance Python security automation.\n\nEligible for Australia MATES 2-year direct work stream.\n\nGit: https://github.com/bharath1923k-arch/FRIDAY`;
+  }
+}
+
+function handleQuickGeneratePitch(comp, role) {
+  switchCareerTab("pitch");
+  setTimeout(() => {
+    const cEl = document.getElementById("pitch-target-company");
+    const rEl = document.getElementById("pitch-target-role");
+    if (cEl) cEl.value = comp;
+    if (rEl) rEl.value = role;
+    executeGeneratePitch();
+  }, 100);
+}
+
+function renderCareerResume(data, container) {
+  const prof = data.profile || {};
+  const skills = prof.verified_skills || {};
+  const vaptSkills = skills.security_and_vapt || [];
+  const tools = prof.preferences?.winter_arc_syllabus?.core_tools || [];
+
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <div style="font-size: 13px; font-weight: 800; color: #00E5FF;">BHARATH K // ATS RESUME PROFILE</div>
+          <span style="font-size: 10px; color: #34D399; font-weight: 700; background: rgba(16,185,129,0.15); padding: 2px 6px; border-radius: 4px;">ATS SCORE: 94/100</span>
+        </div>
+        <div style="font-size: 11px; color: #9CA3AF; margin-bottom: 6px;">B.E. Computer Science &amp; Engineering (Cyber Security) • 2024-2028</div>
+        <div style="font-size: 11.5px; color: #E5E7EB; line-height: 1.4; margin-bottom: 10px;">
+          "Cyber Security &amp; Penetration Testing (VAPT) researcher specializing in OWASP Top 10 vulnerability discovery, zero-trust token authentication, and distributed multi-agent security architectures."
+        </div>
+        <div style="font-size: 11px; font-weight: 700; color: #00E5FF; margin-bottom: 6px;">CORE VAPT &amp; OFFENSIVE SKILLS:</div>
+        <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px;">
+          ${vaptSkills.map(s => `<span style="background: rgba(0,229,255,0.1); border: 1px solid rgba(0,229,255,0.3); color: #00E5FF; font-size: 10px; padding: 2px 6px; border-radius: 4px;">${escapeHtml(s)}</span>`).join("")}
+        </div>
+        <div style="font-size: 11px; font-weight: 700; color: #F59E0B; margin-bottom: 6px;">ACTIVE TOOLS ARSENAL:</div>
+        <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+          ${tools.map(t => `<span style="background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: #FBBF24; font-size: 10px; padding: 2px 6px; border-radius: 4px;">${escapeHtml(t)}</span>`).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCareerWinterArc(data, container) {
+  const prof = data.profile || {};
+  const arc = prof.preferences?.winter_arc_syllabus || {};
+  const history = (data.winter_arc && data.winter_arc.recent_history) || [];
+
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="background: rgba(245, 158, 11, 0.08); border-left: 3px solid #F59E0B; padding: 10px 14px; border-radius: 0 6px 6px 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <div style="font-size: 12px; font-weight: 800; color: #FBBF24;">🔥 WINTER ARC SYLLABUS &amp; SPRINT TRACKER</div>
+          <span style="font-size: 10px; font-weight: 800; background: rgba(245,158,11,0.2); color: #FBBF24; padding: 2px 8px; border-radius: 4px;">DAY 1 / 30</span>
+        </div>
+        <div style="font-size: 11px; color: #E5E7EB; line-height: 1.4;">
+          Active Sprint: <strong>${escapeHtml(arc.active_internship_sprint || "TATA Virtual Cyber Security Internship Simulation")}</strong>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px;">
+          <div style="background: rgba(0,0,0,0.3); padding: 6px; border-radius: 4px; text-align: center;">
+            <div style="font-size: 10px; color: #8B949E;">DAILY STUDY</div>
+            <div style="font-size: 12px; font-weight: 800; color: #00E5FF;">${arc.study_goal_daily_hours || 1} Hr/Day</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.3); padding: 6px; border-radius: 4px; text-align: center;">
+            <div style="font-size: 10px; color: #8B949E;">WEEKLY LABS</div>
+            <div style="font-size: 12px; font-weight: 800; color: #34D399;">${arc.labs_weekly_target || 4} Labs</div>
+          </div>
+          <div style="background: rgba(0,0,0,0.3); padding: 6px; border-radius: 4px; text-align: center;">
+            <div style="font-size: 10px; color: #8B949E;">THREAT HUNTS</div>
+            <div style="font-size: 12px; font-weight: 800; color: #C084FC;">${arc.threat_hunts_weekly || 1}/Week</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TATA Cyber Simulation Sentinel Card -->
+      <div style="background: rgba(13, 17, 23, 0.9); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <div style="font-size: 12px; font-weight: 800; color: #00E5FF; display: flex; align-items: center; gap: 6px;">
+            <span>🏢</span> TATA CYBERSECURITY VIRTUAL INTERNSHIP
+          </div>
+          <span style="font-size: 10px; font-weight: 700; color: #34D399; background: rgba(52, 211, 153, 0.15); padding: 2px 6px; border-radius: 4px;">65% COMPLETE</span>
+        </div>
+        <div style="font-size: 11px; color: #9CA3AF; margin-bottom: 10px;">
+          Target Finish Deadline: <strong style="color: #FBBF24;">Tomorrow (Nov 26, 2026)</strong> • Simulation Status: <strong>ON TRACK</strong>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div style="background: rgba(0,0,0,0.4); border-left: 3px solid #34D399; padding: 6px 10px; border-radius: 0 4px 4px 0; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-size: 11px; font-weight: 700; color: #FFF;">Task 1: Framing the Threat</div>
+              <div style="font-size: 10px; color: #8B949E;">Cyber attack taxonomy, threat landscape analysis</div>
+            </div>
+            <span style="font-size: 10px; font-weight: 800; color: #34D399;">✓ DONE (10/10)</span>
+          </div>
+          <div style="background: rgba(0,0,0,0.4); border-left: 3px solid #34D399; padding: 6px 10px; border-radius: 0 4px 4px 0; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-size: 11px; font-weight: 700; color: #FFF;">Task 2: Reviewing the Security Strategy</div>
+              <div style="font-size: 10px; color: #8B949E;">Defense-in-depth, IAM, zero-trust network design</div>
+            </div>
+            <span style="font-size: 10px; font-weight: 800; color: #34D399;">✓ DONE (10/10)</span>
+          </div>
+          <div style="background: rgba(0,0,0,0.4); border-left: 3px solid #F59E0B; padding: 6px 10px; border-radius: 0 4px 4px 0; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-size: 11px; font-weight: 700; color: #FFF;">Task 3: Incident Response Simulation</div>
+              <div style="font-size: 10px; color: #8B949E;">Live breach containment, executive brief drafting</div>
+            </div>
+            <span style="font-size: 10px; font-weight: 800; color: #F59E0B;">⚡ IN PROGRESS</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Streak Badge Preview -->
+      <div style="text-align: center; margin-top: 4px;">
+        <img src="/api/career/winter-arc/badge" alt="Winter Arc Streak Badge" style="max-width: 100%; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.35); box-shadow: 0 8px 24px rgba(0,0,0,0.6);" onerror="this.style.display='none'" />
+      </div>
+
+      <div style="font-size: 11px; font-weight: 700; color: #8B949E; letter-spacing: 0.08em; margin-top: 4px;">LOGGED SPRINT HISTORY</div>
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        ${history.length === 0 ? '<div style="color: rgba(255,255,255,0.4); font-size: 12px;">Active streak starting today.</div>' :
+          history.map(h => `
+            <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <span style="font-size: 12px; font-weight: 700; color: #FFF;">📅 ${h.date}</span>
+                <span style="font-size: 11px; color: #8B949E; margin-left: 8px;">Study: ${h.study_minutes || 0}m • Labs: ${h.labs_completed || 0}</span>
+              </div>
+              <span style="background: rgba(16,185,129,0.15); color: #34D399; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px;">Score: ${h.daily_score || 5}/10</span>
+            </div>
+          `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 2. CYBERSECURITY & VAPT RECON DRAWER CONTROLLER (PORT 8000)
+// ============================================================================
+let vaptDrawer = null;
+let currentVaptTab = "recon";
+let cachedVaptData = null;
+
+function initVaptDrawer() {
+  vaptDrawer = document.getElementById("vapt-drawer");
+  const closeBtn = document.getElementById("vapt-drawer-close");
+  const scanBtn = document.getElementById("vapt-scan-btn");
+
+  if (closeBtn) closeBtn.onclick = closeVaptDrawer;
+  if (scanBtn) scanBtn.onclick = () => {
+    const target = (document.getElementById("vapt-target-input")?.value || "127.0.0.1").trim();
+    refreshVaptRecon(target);
+  };
+
+  const tabRecon = document.getElementById("tab-btn-vapt-recon");
+  const tabBounty = document.getElementById("tab-btn-vapt-bounty");
+  const tabWriteup = document.getElementById("tab-btn-vapt-writeup");
+  const tabSecrets = document.getElementById("tab-btn-vapt-secrets");
+  const tabHeaders = document.getElementById("tab-btn-vapt-headers");
+  const tabCvss = document.getElementById("tab-btn-vapt-cvss");
+  const tabStudy = document.getElementById("tab-btn-vapt-study");
+
+  if (tabRecon) tabRecon.onclick = () => switchVaptTab("recon");
+  if (tabBounty) tabBounty.onclick = () => switchVaptTab("bounty");
+  if (tabWriteup) tabWriteup.onclick = () => switchVaptTab("writeup");
+  if (tabSecrets) tabSecrets.onclick = () => switchVaptTab("secrets");
+  if (tabHeaders) tabHeaders.onclick = () => switchVaptTab("headers");
+  if (tabCvss) tabCvss.onclick = () => switchVaptTab("cvss");
+  if (tabStudy) tabStudy.onclick = () => {
+    if (typeof openKnowledgeCanvas === "function") openKnowledgeCanvas("Penetration Testing & VAPT");
+  };
+}
+
+function openVaptDrawer(tab = "recon", target = "127.0.0.1") {
+  if (!vaptDrawer) initVaptDrawer();
+  if (!vaptDrawer) return;
+
+  document.querySelectorAll(".github-drawer, .code-drawer, .rag-drawer, .scratchpad-drawer, .mail-drawer, .career-drawer, .sentry-drawer").forEach(d => {
+    if (d !== vaptDrawer) d.classList.remove("open");
+  });
+
+  vaptDrawer.classList.add("open");
+  document.body.classList.add("drawer-open");
+  if (typeof playSuitSFX === "function") playSuitSFX("hologram");
+
+  const inputEl = document.getElementById("vapt-target-input");
+  if (inputEl && target) inputEl.value = target;
+
+  switchVaptTab(tab);
+}
+
+function closeVaptDrawer() {
+  if (!vaptDrawer) return;
+  vaptDrawer.classList.remove("open");
+  document.body.classList.remove("drawer-open");
+}
+
+function switchVaptTab(tab) {
+  currentVaptTab = tab;
+  document.querySelectorAll(".vapt-tab-btn").forEach(b => {
+    b.classList.remove("active");
+    b.style.background = "rgba(255, 255, 255, 0.05)";
+    b.style.borderColor = "rgba(255, 255, 255, 0.15)";
+    b.style.color = "#FFF";
+  });
+
+  const activeBtn = document.getElementById(`tab-btn-vapt-${tab}`);
+  if (activeBtn) {
+    activeBtn.classList.add("active");
+    activeBtn.style.background = "rgba(239, 68, 68, 0.2)";
+    activeBtn.style.borderColor = "#EF4444";
+    activeBtn.style.color = "#FCA5A5";
+  }
+
+  if (cachedVaptData) {
+    renderVaptTabContent(tab, cachedVaptData);
+  } else {
+    refreshVaptRecon(document.getElementById("vapt-target-input")?.value || "127.0.0.1");
+  }
+}
+
+async function refreshVaptRecon(target = "127.0.0.1") {
+  const container = document.getElementById("vapt-content-area");
+  if (!container) return;
+
+  container.innerHTML = `<div style="color: #EF4444; text-align: center; padding: 30px; font-size: 12px;">⚡ Executing active port discovery & security header audit against ${escapeHtml(target)}...</div>`;
+
+  try {
+    const res = await fetch("/api/vapt/recon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: target })
+    });
+    const d = await res.json();
+    if (d) {
+      cachedVaptData = d;
+      renderVaptTabContent(currentVaptTab, d);
+
+      const portsStat = document.getElementById("vapt-ports-stat");
+      if (portsStat && d.ports) {
+        portsStat.textContent = `${d.ports.length} Open`;
+      }
+      const statusStat = document.getElementById("vapt-status-stat");
+      if (statusStat) {
+        statusStat.textContent = `${target} • UP`;
+      }
+    }
+  } catch (err) {
+    container.innerHTML = `<div style="color: rgba(255,255,255,0.5); text-align: center; padding: 25px; font-size: 12px;">Recon execution failed: ${err.message}</div>`;
+  }
+}
+
+function renderVaptTabContent(tab, data) {
+  const container = document.getElementById("vapt-content-area");
+  if (!container) return;
+
+  if (tab === "recon") renderVaptRecon(data, container);
+  else if (tab === "bounty") renderVaptBounty(data, container);
+  else if (tab === "writeup") renderVaptWriteup(data, container);
+  else if (tab === "secrets") renderVaptSecrets(data, container);
+  else if (tab === "headers") renderVaptHeaders(data, container);
+  else if (tab === "cvss") renderVaptCvss(data, container);
+}
+
+async function renderVaptBounty(data, container) {
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="background: rgba(239, 68, 68, 0.08); border-left: 3px solid #EF4444; padding: 10px 14px; border-radius: 0 6px 6px 0;">
+        <div style="font-size: 12px; font-weight: 800; color: #EF4444; margin-bottom: 4px;">🎯 AUTONOMOUS BUG BOUNTY SCOPE &amp; ASSET RECON ENGINE</div>
+        <div style="font-size: 11px; color: #9CA3AF; line-height: 1.4;">
+          Assetnote-grade attack surface discovery, concurrent DNS subdomain enumeration, and live tech stack / WAF fingerprinting.
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+          <input id="bounty-scope-input" type="text" placeholder="Target domain (e.g. atlassian.com, canva.com, 127.0.0.1)" value="${escapeHtml(data.target || 'localhost')}" style="background: #090D12; border: 1px solid rgba(239, 68, 68, 0.4); color: #FFF; padding: 6px 10px; border-radius: 4px; font-size: 11px; flex: 1; outline: none;" />
+          <button id="bounty-run-btn" style="background: rgba(239, 68, 68, 0.2); border: 1px solid #EF4444; color: #FCA5A5; border-radius: 4px; padding: 6px 14px; font-size: 11px; font-weight: 800; cursor: pointer;">⚡ RUN SCOPE RECON</button>
+        </div>
+      </div>
+
+      <div id="bounty-results-area">
+        ${data.subdomains ? renderBountyReportHtml(data) : '<div style="color: rgba(255,255,255,0.4); font-size: 12px; text-align: center; padding: 20px;">Ready to execute autonomous scope enumeration. Click "RUN SCOPE RECON" above.</div>'}
+      </div>
+    </div>
+  `;
+
+  const btn = document.getElementById("bounty-run-btn");
+  if (btn) {
+    btn.onclick = async () => {
+      const scope = (document.getElementById("bounty-scope-input")?.value || "localhost").trim();
+      const resArea = document.getElementById("bounty-results-area");
+      if (resArea) resArea.innerHTML = `<div style="color: #EF4444; text-align: center; padding: 20px; font-size: 12px;">⚡ Enumerating attack surface, subdomains, and fingerprinting stack for ${escapeHtml(scope)}...</div>`;
+      try {
+        const res = await fetch("/api/vapt/bounty-recon", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: scope, wordlist_size: "fast" })
+        });
+        const rep = await res.json();
+        if (resArea) resArea.innerHTML = renderBountyReportHtml(rep);
+      } catch (e) {
+        if (resArea) resArea.innerHTML = `<div style="color: #EF4444; padding: 15px; font-size: 11px;">Recon failed: ${e.message}</div>`;
+      }
+    };
+  }
+}
+
+function renderBountyReportHtml(rep) {
+  const subs = rep.assets || rep.subdomains || [];
+  const tech = rep.tech_fingerprint || {};
+  return `
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+        <div style="background: rgba(0,0,0,0.4); padding: 8px; border-radius: 4px; text-align: center; border: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-size: 10px; color: #8B949E;">DISCOVERED ASSETS</div>
+          <div style="font-size: 13px; font-weight: 800; color: #00E5FF;">${subs.length}</div>
+        </div>
+        <div style="background: rgba(0,0,0,0.4); padding: 8px; border-radius: 4px; text-align: center; border: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-size: 10px; color: #8B949E;">WAF / CDN</div>
+          <div style="font-size: 12px; font-weight: 800; color: #FBBF24;">${escapeHtml(tech.waf || "None Detected")}</div>
+        </div>
+        <div style="background: rgba(0,0,0,0.4); padding: 8px; border-radius: 4px; text-align: center; border: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-size: 10px; color: #8B949E;">WEB SERVER</div>
+          <div style="font-size: 12px; font-weight: 800; color: #34D399;">${escapeHtml(tech.server || "Standard")}</div>
+        </div>
+      </div>
+
+      <div style="font-size: 11px; font-weight: 700; color: #8B949E; letter-spacing: 0.08em;">RESOLVED SUBDOMAINS &amp; HOSTS</div>
+      <div style="display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto;">
+        ${subs.length === 0 ? '<div style="color: rgba(255,255,255,0.4); font-size: 11px;">No live subdomains discovered.</div>' :
+          subs.map(s => `
+            <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <span style="font-size: 12px; font-weight: 700; color: #00E5FF;">${escapeHtml(s.host || s.subdomain || '')}</span>
+                <span style="font-size: 10px; color: #8B949E; margin-left: 8px;">IP: ${escapeHtml(s.ip || '127.0.0.1')}</span>
+              </div>
+              <span style="background: rgba(16,185,129,0.15); color: #34D399; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 3px;">ALIVE</span>
+            </div>
+          `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+async function renderVaptWriteup(data, container) {
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="background: rgba(0, 229, 255, 0.08); border-left: 3px solid #00E5FF; padding: 10px 14px; border-radius: 0 6px 6px 0;">
+        <div style="font-size: 12px; font-weight: 800; color: #00E5FF; margin-bottom: 4px;">📝 AUTOMATED TRYHACKME / PORTSWIGGER LAB SCRIBE</div>
+        <div style="font-size: 11px; color: #9CA3AF; line-height: 1.4;">
+          Generates 6-phase PTES and university 16-mark standard lab walkthrough write-ups with executive summaries, CVSS vectors, PoC commands, and defense remediations.
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px;">
+          <input id="scribe-lab-name" type="text" placeholder="Lab Name (e.g. SQL Injection - UNION)" value="SQL Injection - UNION Attack" style="background: #090D12; border: 1px solid rgba(0,229,255,0.3); color: #FFF; padding: 6px 8px; border-radius: 4px; font-size: 11px; outline: none;" />
+          <select id="scribe-platform" style="background: #090D12; border: 1px solid rgba(0,229,255,0.3); color: #FFF; padding: 6px 8px; border-radius: 4px; font-size: 11px; outline: none;">
+            <option value="PortSwigger">PortSwigger Web Security Academy</option>
+            <option value="TryHackMe">TryHackMe Room</option>
+            <option value="HackTheBox">HackTheBox Machine</option>
+            <option value="Academic Practical">Anna Univ CSE 16-Mark Practical</option>
+          </select>
+          <input id="scribe-target-ip" type="text" placeholder="Target IP / Host" value="10.10.11.23" style="background: #090D12; border: 1px solid rgba(0,229,255,0.3); color: #FFF; padding: 6px 8px; border-radius: 4px; font-size: 11px; outline: none;" />
+          <select id="scribe-difficulty" style="background: #090D12; border: 1px solid rgba(0,229,255,0.3); color: #FFF; padding: 6px 8px; border-radius: 4px; font-size: 11px; outline: none;">
+            <option value="Medium">Difficulty: Medium</option>
+            <option value="Easy">Difficulty: Easy</option>
+            <option value="Hard">Difficulty: Hard</option>
+          </select>
+        </div>
+        <button id="scribe-generate-btn" style="background: rgba(0, 229, 255, 0.2); border: 1px solid #00E5FF; color: #00E5FF; border-radius: 4px; padding: 6px 14px; font-size: 11px; font-weight: 800; cursor: pointer; margin-top: 10px; width: 100%;">⚡ GENERATE PTES / 16-MARK WRITE-UP</button>
+      </div>
+
+      <div id="scribe-display-area">
+        <div style="color: rgba(255,255,255,0.4); font-size: 12px; text-align: center; padding: 20px;">Ready to generate laboratory write-up. Click button above to execute.</div>
+      </div>
+    </div>
+  `;
+
+  const genBtn = document.getElementById("scribe-generate-btn");
+  if (genBtn) {
+    genBtn.onclick = async () => {
+      const lab = document.getElementById("scribe-lab-name")?.value || "Cybersecurity Lab Walkthrough";
+      const plat = document.getElementById("scribe-platform")?.value || "TryHackMe";
+      const ip = document.getElementById("scribe-target-ip")?.value || "10.10.x.x";
+      const diff = document.getElementById("scribe-difficulty")?.value || "Medium";
+      const dispArea = document.getElementById("scribe-display-area");
+      if (dispArea) dispArea.innerHTML = `<div style="color: #00E5FF; text-align: center; padding: 20px; font-size: 12px;">⚡ Generating 6-Phase PTES and 16-Mark documentation for ${escapeHtml(lab)}...</div>`;
+      try {
+        const res = await fetch("/api/vapt/lab-writeup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lab_name: lab, platform: plat, target_ip: ip, difficulty: diff })
+        });
+        const w = await res.json();
+        if (dispArea && w) {
+          dispArea.innerHTML = `
+            <div style="background: rgba(13, 17, 23, 0.9); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 6px; padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 12px; font-weight: 800; color: #00E5FF;">${escapeHtml(w.title || lab)}</span>
+                <span style="font-size: 10px; color: #34D399; font-weight: 700;">${w.word_count || 500}+ Words • ${w.line_count || 100}+ Lines</span>
+              </div>
+              <pre style="background: #090D12; padding: 10px; border-radius: 4px; font-size: 11px; color: #D1D5DB; max-height: 240px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; font-family: monospace;">${escapeHtml(w.content || "")}</pre>
+            </div>
+          `;
+        }
+      } catch (e) {
+        if (dispArea) dispArea.innerHTML = `<div style="color: #EF4444; padding: 15px; font-size: 11px;">Generation failed: ${e.message}</div>`;
+      }
+    };
+  }
+}
+
+async function renderVaptSecrets(data, container) {
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="background: rgba(168, 85, 247, 0.08); border-left: 3px solid #A855F7; padding: 10px 14px; border-radius: 0 6px 6px 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <div style="font-size: 12px; font-weight: 800; color: #C084FC;">🔐 GIT ZERO-TRUST SECRET SHIELD &amp; SHANNON ENTROPY SCANNER</div>
+          <span style="font-size: 10px; font-weight: 800; background: rgba(168, 85, 247, 0.2); color: #C084FC; padding: 2px 8px; border-radius: 4px;">PRE-COMMIT HOOK ACTIVE</span>
+        </div>
+        <div style="font-size: 11px; color: #9CA3AF; line-height: 1.4;">
+          Scans all staged git commits and repository files for Gemini API keys, AWS credentials, GitHub PATs, private keys, and high-entropy strings (H &gt; 4.75).
+        </div>
+        <button id="secrets-scan-btn" style="background: rgba(168, 85, 247, 0.2); border: 1px solid #A855F7; color: #C084FC; border-radius: 4px; padding: 6px 14px; font-size: 11px; font-weight: 800; cursor: pointer; margin-top: 10px;">⚡ RUN ZERO-TRUST AUDIT</button>
+      </div>
+
+      <div id="secrets-results-area">
+        <div style="color: rgba(255,255,255,0.4); font-size: 12px; text-align: center; padding: 20px;">Pre-commit hook is actively guarding git commits. Click above to run immediate audit.</div>
+      </div>
+    </div>
+  `;
+
+  const btn = document.getElementById("secrets-scan-btn");
+  if (btn) {
+    btn.onclick = async () => {
+      const resArea = document.getElementById("secrets-results-area");
+      if (resArea) resArea.innerHTML = `<div style="color: #C084FC; text-align: center; padding: 20px; font-size: 12px;">⚡ Auditing staged files for high-entropy secrets and API tokens...</div>`;
+      try {
+        const res = await fetch("/api/security/secret-scan");
+        const s = await res.json();
+        if (resArea && s) {
+          if (s.is_clean) {
+            resArea.innerHTML = `
+              <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid #10B981; border-radius: 6px; padding: 14px; text-align: center;">
+                <div style="font-size: 16px; margin-bottom: 4px;">🛡️</div>
+                <div style="font-size: 13px; font-weight: 800; color: #34D399;">NO CREDENTIAL LEAKS DETECTED</div>
+                <div style="font-size: 11px; color: #9CA3AF; margin-top: 4px;">Git staged tree is clean. Pre-commit Zero-Trust Shield status: <strong>VERIFIED</strong></div>
+              </div>
+            `;
+          } else {
+            resArea.innerHTML = `
+              <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid #EF4444; border-radius: 6px; padding: 14px;">
+                <div style="font-size: 13px; font-weight: 800; color: #EF4444; margin-bottom: 6px;">⚠️ ${s.leaks_detected || s.leaks?.length || 1} CREDENTIAL LEAK(S) BLOCKED</div>
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                  ${(s.leaks || []).map(l => `
+                    <div style="background: #090D12; padding: 8px; border-radius: 4px; font-size: 11px; border: 1px solid rgba(239,68,68,0.3);">
+                      <div style="color: #FCA5A5; font-weight: 700;">${escapeHtml(l.file || 'File')} (Line ${l.line || 1}): ${escapeHtml(l.rule || 'Secret')}</div>
+                      <div style="color: #9CA3AF; font-family: monospace; margin-top: 2px;">Snippet: ${escapeHtml(l.snippet || '***')}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }
+        }
+      } catch (e) {
+        if (resArea) resArea.innerHTML = `<div style="color: #EF4444; padding: 15px; font-size: 11px;">Audit failed: ${e.message}</div>`;
+      }
+    };
+  }
+}
+
+function renderVaptRecon(data, container) {
+  const ports = data.ports || [];
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+        <span style="font-size: 11px; font-weight: 700; color: #8B949E; letter-spacing: 0.08em;">OPEN PORTS &amp; SERVICE FINGERPRINTS</span>
+        <span style="font-size: 10px; color: #00E5FF; font-weight: 700;">Host: ${escapeHtml(data.target || "127.0.0.1")}</span>
+      </div>
+      ${ports.length === 0 ? '<div style="color: rgba(255,255,255,0.4); font-size: 12px;">No open ports identified.</div>' :
+        ports.map(p => `
+          <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <span style="font-size: 13px; font-weight: 800; color: #00E5FF;">Port ${p.port}</span>
+              <span style="font-size: 11px; color: #9CA3AF; margin-left: 8px;">Service: <strong>${escapeHtml(p.service || "HTTP")}</strong></span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="background: rgba(16,185,129,0.15); color: #34D399; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">${p.state || "OPEN"}</span>
+              <span style="background: rgba(0,229,255,0.1); color: #00E5FF; font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px;">${p.risk || "INFO"}</span>
+            </div>
+          </div>
+        `).join("")}
+    </div>
+  `;
+}
+
+function renderVaptHeaders(data, container) {
+  const headers = data.headers || {};
+  const entries = Object.entries(headers);
+
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="font-size: 11px; font-weight: 700; color: #8B949E; letter-spacing: 0.08em;">HTTP SECURITY HEADERS COMPLIANCE</div>
+      ${entries.length === 0 ? '<div style="color: rgba(255,255,255,0.4); font-size: 12px;">No HTTP headers returned for this target.</div>' :
+        entries.map(([k, v]) => `
+          <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 8px 12px;">
+            <div style="font-size: 12px; font-weight: 700; color: #FBBF24; margin-bottom: 2px;">${escapeHtml(k)}</div>
+            <div style="font-size: 11px; color: #D1D5DB; font-family: monospace; word-break: break-all;">${escapeHtml(String(v))}</div>
+          </div>
+        `).join("")}
+    </div>
+  `;
+}
+
+function renderVaptCvss(data, container) {
+  container.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 12px;">
+        <div style="font-size: 12.5px; font-weight: 800; color: #EF4444; margin-bottom: 6px;">CVSS v3.1 BASE METRIC SCORER</div>
+        <div style="font-size: 11px; color: #D1D5DB; line-height: 1.4; margin-bottom: 10px;">
+          Calibrated against university standard 16-mark VAPT scoring and industry penetration testing reporting.
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px;">
+          <div>
+            <label style="font-size: 10px; color: #8B949E; display: block; margin-bottom: 2px;">Attack Vector (AV):</label>
+            <select id="cvss-av" style="background: #090D12; border: 1px solid rgba(255,255,255,0.2); color: #FFF; width: 100%; padding: 4px; border-radius: 4px; font-size: 11px;">
+              <option value="0.85">Network (AV:N - 0.85)</option>
+              <option value="0.62">Adjacent (AV:A - 0.62)</option>
+              <option value="0.55">Local (AV:L - 0.55)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 10px; color: #8B949E; display: block; margin-bottom: 2px;">Attack Complexity (AC):</label>
+            <select id="cvss-ac" style="background: #090D12; border: 1px solid rgba(255,255,255,0.2); color: #FFF; width: 100%; padding: 4px; border-radius: 4px; font-size: 11px;">
+              <option value="0.77">Low (AC:L - 0.77)</option>
+              <option value="0.44">High (AC:H - 0.44)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 10px; color: #8B949E; display: block; margin-bottom: 2px;">Privileges Required (PR):</label>
+            <select id="cvss-pr" style="background: #090D12; border: 1px solid rgba(255,255,255,0.2); color: #FFF; width: 100%; padding: 4px; border-radius: 4px; font-size: 11px;">
+              <option value="0.85">None (PR:N - 0.85)</option>
+              <option value="0.62">Low (PR:L - 0.62)</option>
+              <option value="0.27">High (PR:H - 0.27)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 10px; color: #8B949E; display: block; margin-bottom: 2px;">User Interaction (UI):</label>
+            <select id="cvss-ui" style="background: #090D12; border: 1px solid rgba(255,255,255,0.2); color: #FFF; width: 100%; padding: 4px; border-radius: 4px; font-size: 11px;">
+              <option value="0.85">None (UI:N - 0.85)</option>
+              <option value="0.62">Required (UI:R - 0.62)</option>
+            </select>
+          </div>
+        </div>
+        <div style="background: rgba(0,0,0,0.4); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 12px; font-weight: 700; color: #FFF;">CALCULATED SCORE:</span>
+          <span id="cvss-score-pill" style="font-size: 14px; font-weight: 800; color: #EF4444; background: rgba(239,68,68,0.2); padding: 2px 10px; border-radius: 4px;">7.5 HIGH</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 3. E.D.I.T.H. VISION SENTRY & DEFENSE DRAWER CONTROLLER (PORT 8000)
+// ============================================================================
+let sentryDrawer = null;
+let currentSentryTab = "status";
+let isSentryArmed = false;
+
+function initSentryDrawer() {
+  sentryDrawer = document.getElementById("sentry-drawer");
+  const closeBtn = document.getElementById("sentry-drawer-close");
+  const armBtn = document.getElementById("sentry-toggle-arm-btn");
+
+  if (closeBtn) closeBtn.onclick = closeSentryDrawer;
+  if (armBtn) armBtn.onclick = handleArmSentryToggle;
+
+  const tabStatus = document.getElementById("tab-btn-sentry-status");
+  const tabPresence = document.getElementById("tab-btn-sentry-presence");
+  const tabLockdown = document.getElementById("tab-btn-sentry-lockdown");
+
+  if (tabStatus) tabStatus.onclick = () => switchSentryTab("status");
+  if (tabPresence) tabPresence.onclick = () => switchSentryTab("presence");
+  if (tabLockdown) tabLockdown.onclick = triggerEmergencyWorkstationLock;
+}
+
+function openSentryDrawer(tab = "status") {
+  if (!sentryDrawer) initSentryDrawer();
+  if (!sentryDrawer) return;
+
+  document.querySelectorAll(".github-drawer, .code-drawer, .rag-drawer, .scratchpad-drawer, .mail-drawer, .career-drawer, .vapt-drawer").forEach(d => {
+    if (d !== sentryDrawer) d.classList.remove("open");
+  });
+
+  sentryDrawer.classList.add("open");
+  document.body.classList.add("drawer-open");
+  if (typeof playSuitSFX === "function") playSuitSFX("hologram");
+  switchSentryTab(tab);
+}
+
+function closeSentryDrawer() {
+  if (!sentryDrawer) return;
+  sentryDrawer.classList.remove("open");
+  document.body.classList.remove("drawer-open");
+}
+
+function switchSentryTab(tab) {
+  currentSentryTab = tab;
+  document.querySelectorAll(".sentry-tab-btn").forEach(b => {
+    b.classList.remove("active");
+    b.style.background = "rgba(255, 255, 255, 0.05)";
+    b.style.borderColor = "rgba(255, 255, 255, 0.15)";
+    b.style.color = "#FFF";
+  });
+
+  const activeBtn = document.getElementById(`tab-btn-sentry-${tab}`);
+  if (activeBtn) {
+    activeBtn.classList.add("active");
+    activeBtn.style.background = "rgba(168, 85, 247, 0.2)";
+    activeBtn.style.borderColor = "#A855F7";
+    activeBtn.style.color = "#C084FC";
+  }
+
+  refreshSentryStatus(tab);
+}
+
+async function refreshSentryStatus(tab = currentSentryTab) {
+  const container = document.getElementById("sentry-content-area");
+  if (!container) return;
+
+  try {
+    const res = await fetch("/api/sentry/status");
+    const d = await res.json();
+    if (d) {
+      isSentryArmed = !!d.armed;
+      updateSentryHeaderBadge(isSentryArmed);
+
+      const stateStat = document.getElementById("sentry-state-stat");
+      if (stateStat) {
+        stateStat.textContent = isSentryArmed ? "ARMED" : "STANDBY";
+        stateStat.style.color = isSentryArmed ? "#EF4444" : "#C084FC";
+      }
+
+      if (tab === "status") {
+        container.innerHTML = `
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="background: rgba(168, 85, 247, 0.08); border-left: 3px solid #A855F7; padding: 10px 14px; border-radius: 0 6px 6px 0;">
+              <div style="font-size: 12px; font-weight: 800; color: #C084FC; margin-bottom: 4px;">👁️‍🗨️ E.D.I.T.H. WORKSTATION SENTINEL ACTIVE</div>
+              <div style="font-size: 11px; color: #E5E7EB; line-height: 1.4;">
+                Monitors webcam visual field. If an unknown face or intruder is detected while you are away for >30 seconds, automatically triggers Windows workstation lock and security snapshot.
+              </div>
+            </div>
+            <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span style="font-size: 12px; font-weight: 700; color: #FFF;">SENTINEL SURVEILLANCE STATE:</span>
+                <span style="font-size: 11px; font-weight: 800; color: ${isSentryArmed ? '#EF4444' : '#34D399'};">${isSentryArmed ? '🔴 ARMED' : '🟢 STANDBY'}</span>
+              </div>
+              <button onclick="handleArmSentryToggle()" style="background: ${isSentryArmed ? 'rgba(239,68,68,0.2)' : 'rgba(16,185,129,0.2)'}; border: 1px solid ${isSentryArmed ? '#EF4444' : '#10B981'}; color: ${isSentryArmed ? '#FCA5A5' : '#34D399'}; width: 100%; padding: 8px; border-radius: 6px; font-size: 12px; font-weight: 800; cursor: pointer;">
+                ${isSentryArmed ? '🛡️ DISARM SENTRY' : '⚡ ARM SENTRY NOW'}
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (tab === "presence") {
+        const events = d.recent_events || [];
+        container.innerHTML = `
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-size: 11px; font-weight: 700; color: #8B949E; letter-spacing: 0.08em;">RECENT PRESENCE AUDIT TRAIL</div>
+            ${events.length === 0 ? '<div style="color: rgba(255,255,255,0.4); font-size: 12px;">No presence events logged.</div>' :
+              events.map(e => `
+                <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 12px; color: #F3F4F6;">${escapeHtml(e.event_type || e.type || "Master Present")}</span>
+                  <span style="font-size: 10px; color: #8B949E;">${e.timestamp || "Recently"}</span>
+                </div>
+              `).join("")}
+          </div>
+        `;
+      }
+    }
+  } catch (err) {
+    container.innerHTML = `<div style="color: rgba(255,255,255,0.5); text-align: center; padding: 25px; font-size: 12px;">Sentry service offline: ${err.message}</div>`;
+  }
+}
+
+function updateSentryHeaderBadge(armed) {
+  const btn = document.getElementById("sentry-toggle-arm-btn");
+  if (!btn) return;
+  if (armed) {
+    btn.textContent = "🛡️ DISARM SENTRY";
+    btn.style.background = "rgba(239, 68, 68, 0.25)";
+    btn.style.borderColor = "#EF4444";
+    btn.style.color = "#FCA5A5";
+  } else {
+    btn.textContent = "⚡ ARM SENTRY";
+    btn.style.background = "rgba(168, 85, 247, 0.2)";
+    btn.style.borderColor = "#A855F7";
+    btn.style.color = "#C084FC";
+  }
+}
+
+async function handleArmSentryToggle() {
+  const targetState = !isSentryArmed;
+  try {
+    const res = await fetch("/api/sentry/arm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ armed: targetState })
+    });
+    const d = await res.json();
+    isSentryArmed = targetState;
+    updateSentryHeaderBadge(isSentryArmed);
+    if (typeof playSuitSFX === "function") playSuitSFX(isSentryArmed ? "alert" : "click");
+    refreshSentryStatus();
+  } catch (e) {
+    console.error("Failed to toggle sentry arm state:", e);
+  }
+}
+
+async function triggerEmergencyWorkstationLock() {
+  if (confirm("EMERGENCY LOCKDOWN: Lock Windows workstation immediately?")) {
+    try {
+      await fetch("/api/sentry/lockdown", { method: "POST" });
+    } catch (_) {}
+  }
+}
+
+// Auto-initialize on DOM ready
+function initAllSuitesV4() {
+  if (typeof initAgentQuickNav === "function") initAgentQuickNav();
+  if (typeof initNeuralArcV4 === "function") initNeuralArcV4();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initAllSuitesV4);
+} else {
+  initAllSuitesV4();
+}
+
+// ============================================================================
+// SPIDER-SUIT OS v4.0 // NEURAL ARC SPATIAL CONTROLLER
+// ============================================================================
+function initNeuralArcV4() {
+  const island = document.getElementById("neural-dynamic-island");
+  const islandTrigger = document.getElementById("island-pill-trigger");
+  const islandSummary = document.getElementById("island-status-summary");
+
+  // Toggle Dynamic Island Tray on click
+  if (islandTrigger && island) {
+    islandTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      island.classList.toggle("open");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (island.classList.contains("open") && !island.contains(e.target)) {
+        island.classList.remove("open");
+      }
+    });
+  }
+
+  // Update Dynamic Island Summary Text dynamically
+  function updateDynamicIslandSummary() {
+    if (!islandSummary) return;
+    const engineSel = document.getElementById("engine-select");
+    const langSel = document.getElementById("lang-select");
+    const wakeWordBtn = document.getElementById("toggle-wake-word");
+    const affectText = document.getElementById("affect-mood-text");
+
+    const engineName = engineSel && engineSel.value === "ollama" ? "LOCAL RTX" : "GEMINI LIVE";
+    let langName = "AUTO COMMS";
+    if (langSel) {
+      if (langSel.value === "ta-IN") langName = "TAMIL";
+      else if (langSel.value === "en-US") langName = "EN-US";
+      else if (langSel.value === "en-IN") langName = "EN-IN";
+    }
+    const wakeStatus = (wakeWordBtn && wakeWordBtn.innerText.includes("ON")) ? "WAKE ON" : "WAKE OFF";
+    const mood = affectText ? affectText.innerText.toUpperCase() : "CALM";
+
+    islandSummary.textContent = `${engineName} • ${langName} • ${wakeStatus} • ${mood}`;
+  }
+
+  const engineSel = document.getElementById("engine-select");
+  const langSel = document.getElementById("lang-select");
+  const wakeWordBtn = document.getElementById("toggle-wake-word");
+  if (engineSel) engineSel.addEventListener("change", updateDynamicIslandSummary);
+  if (langSel) langSel.addEventListener("change", updateDynamicIslandSummary);
+  if (wakeWordBtn) wakeWordBtn.addEventListener("click", () => setTimeout(updateDynamicIslandSummary, 100));
+
+  // Wire Orbital Nodes
+  const orbVapt = document.getElementById("orbital-node-vapt");
+  const orbCareer = document.getElementById("orbital-node-career");
+  const orbMail = document.getElementById("orbital-node-mail");
+  const orbSentry = document.getElementById("orbital-node-sentry");
+  const orbCanvas = document.getElementById("orbital-node-canvas");
+  const orbSwarm = document.getElementById("orbital-node-swarm");
+
+  if (orbVapt) orbVapt.onclick = () => { if (typeof openVaptDrawer === "function") openVaptDrawer("recon"); };
+  if (orbCareer) orbCareer.onclick = () => { if (typeof openCareerDrawer === "function") openCareerDrawer("pipeline"); };
+  if (orbMail) orbMail.onclick = () => { if (typeof openMailDrawer === "function") openMailDrawer("urgent"); };
+  if (orbSentry) orbSentry.onclick = () => { if (typeof openSentryDrawer === "function") openSentryDrawer("status"); };
+  if (orbCanvas) orbCanvas.onclick = () => { if (typeof openKnowledgeCanvas === "function") openKnowledgeCanvas("Penetration Testing & VAPT"); };
+  if (orbSwarm) orbSwarm.onclick = () => { if (typeof openAgentsHub === "function") openAgentsHub(); };
+
+  // Wire Left Micro-Rail Buttons
+  const railVapt = document.getElementById("rail-btn-vapt");
+  const railCareer = document.getElementById("rail-btn-career");
+  const railMail = document.getElementById("rail-btn-mail");
+  const railSentry = document.getElementById("rail-btn-sentry");
+  const railCanvas = document.getElementById("rail-btn-canvas");
+  const railSwarm = document.getElementById("rail-btn-swarm");
+  const railQuickHud = document.getElementById("rail-btn-quickhud");
+
+  if (railVapt) railVapt.onclick = () => { if (typeof openVaptDrawer === "function") openVaptDrawer("recon"); };
+  if (railCareer) railCareer.onclick = () => { if (typeof openCareerDrawer === "function") openCareerDrawer("pipeline"); };
+  if (railMail) railMail.onclick = () => { if (typeof openMailDrawer === "function") openMailDrawer("urgent"); };
+  if (railSentry) railSentry.onclick = () => { if (typeof openSentryDrawer === "function") openSentryDrawer("status"); };
+  if (railCanvas) railCanvas.onclick = () => { if (typeof openKnowledgeCanvas === "function") openKnowledgeCanvas("Penetration Testing & VAPT"); };
+  if (railSwarm) railSwarm.onclick = () => { if (typeof openAgentsHub === "function") openAgentsHub(); };
+  if (railQuickHud) {
+    railQuickHud.onclick = () => {
+      const miniHud = document.getElementById("mini-hud");
+      if (miniHud) miniHud.click();
+    };
+  }
+
+  // Wire Right Sentinel Launch Links
+  const sentinelCareer = document.getElementById("sentinel-launch-career");
+  const sentinelVapt = document.getElementById("sentinel-launch-vapt");
+  if (sentinelCareer) sentinelCareer.onclick = () => { if (typeof openCareerDrawer === "function") openCareerDrawer("pipeline"); };
+  if (sentinelVapt) sentinelVapt.onclick = () => { if (typeof openVaptDrawer === "function") openVaptDrawer("bounty"); };
 }

@@ -22,7 +22,16 @@ def test_get_system_time():
     assert isinstance(res["hour"], int)
     assert isinstance(res["minute"], int)
 
-def test_shutdown_cycle_and_abort():
+def test_shutdown_cycle_and_abort(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from backend import system_service
+
+    monkeypatch.setattr(system_service, "SHUTDOWN_STATE_FILE", tmp_path / "shutdown.json")
+    monkeypatch.setattr(
+        system_service.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
     # 1. Cancel any active shutdown first
     cancel_res = cancel_system_shutdown()
     assert cancel_res["success"] is True

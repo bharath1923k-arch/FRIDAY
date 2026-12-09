@@ -142,32 +142,22 @@ def test_edge_spawns_once_when_none_open():
 @pytest.mark.anyio
 async def test_tool_dispatch_single_flight_coalesces_concurrent_calls():
     """Verify that concurrent calls for 'Microsoft Edge' and 'edge' coalesce to a SINGLE IPC execution."""
-    import json
-    mock_resp = MagicMock()
-    mock_resp.read.return_value = json.dumps({"play_command": None, "execution_result": "Edge opened"}).encode("utf-8")
-    mock_resp.__enter__.return_value = mock_resp
-
-    with patch("urllib.request.urlopen", return_value=mock_resp) as mock_urlopen:
+    with patch("backend.raw_server.dispatch_tool", return_value=(None, "Edge opened")) as mock_dispatch:
         # Launch two concurrent calls with variant casing/synonyms: "Microsoft Edge" and "edge"
         task1 = asyncio.create_task(dispatch_tool_via_agent_cluster("open_app", {"app_name": "Microsoft Edge"}))
         task2 = asyncio.create_task(dispatch_tool_via_agent_cluster("open_app", {"app_name": "edge"}))
 
         res1, res2 = await asyncio.gather(task1, task2)
 
-        # Both callers get the result, but exactly ONE network call happened
-        assert mock_urlopen.call_count == 1
+        # Both callers get the result, but exactly ONE tool dispatch happened
+        assert mock_dispatch.call_count == 1
         assert res1[1] == "Edge opened"
         assert res2[1] == "Edge opened"
 
 @pytest.mark.anyio
 async def test_tool_dispatch_debounces_dual_invocations():
     """Verify dispatch_tool_via_agent_cluster suppresses duplicate executions within 3.0s window."""
-    import json
-    mock_resp = MagicMock()
-    mock_resp.read.return_value = json.dumps({"play_command": None, "execution_result": "File Explorer opened"}).encode("utf-8")
-    mock_resp.__enter__.return_value = mock_resp
-    
-    with patch("urllib.request.urlopen", return_value=mock_resp) as mock_urlopen:
+    with patch("backend.raw_server.dispatch_tool", return_value=(None, "File Explorer opened")) as mock_dispatch:
         # Unique timestamped arg to avoid any stale cache
         unique_arg = f"TestApp_{time.time()}"
         # First call
@@ -175,8 +165,8 @@ async def test_tool_dispatch_debounces_dual_invocations():
         # Second immediate call within 200ms
         cmd2, res2 = await dispatch_tool_via_agent_cluster("open_app", {"app_name": unique_arg})
 
-        # The underlying network call should have been executed only ONCE!
-        assert mock_urlopen.call_count == 1
+        # The underlying dispatch should have been executed only ONCE!
+        assert mock_dispatch.call_count == 1
         assert res1 == "File Explorer opened"
 
 def test_edge_background_helper_windows_are_ignored_and_app_is_launched():

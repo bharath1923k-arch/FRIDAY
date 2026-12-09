@@ -28,6 +28,20 @@ AUDIT_LOG_FILE = DATA_DIR / "typing_audit.log"
 DEFAULT_ACTION_TTL_SECONDS = 60.0
 
 
+def _attach_desktop():
+    """Ensure background thread attaches to active input desktop on Windows."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            hDesk = user32.OpenInputDesktop(0, False, 0x01FF)
+            if hDesk:
+                user32.SetThreadDesktop(hDesk)
+                user32.CloseDesktop(hDesk)
+        except Exception:
+            pass
+
+
 class SystemInputService:
     """Thread-safe System Input & Typing Service with mandatory User Confirmation Gating."""
 
@@ -70,9 +84,9 @@ class SystemInputService:
             import pyautogui
 
             sw, sh = pyautogui.size()
-            api_key = os.getenv("GEMINI_API_KEY", "")
+            api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY", "")
             if not api_key:
-                log.info("Vision grounding notice: GEMINI_API_KEY not configured; skipping AI grounding.")
+                log.info("Vision grounding notice: Neither GOOGLE_API_KEY nor GEMINI_API_KEY configured; skipping AI grounding.")
                 return None
 
             from google import genai
@@ -123,7 +137,8 @@ class SystemInputService:
         press_key_after: Optional[str] = None,
         typing_speed: str = "medium",
         mode: str = "auto",
-        user_confirmed: bool = False
+        user_confirmed: bool = False,
+        clear_first: bool = False
     ) -> Dict[str, Any]:
         """Stage a system typing action and enforce User Concern & Confirmation Gate.
 
@@ -131,18 +146,19 @@ class SystemInputService:
         Otherwise, stages the action with a unique action_id and returns PENDING_USER_CONFIRMATION.
         """
         clean_text = text if text is not None else ""
-        if not clean_text:
+        if not clean_text and not clear_first:
             return {"success": False, "error": "No text provided to type."}
 
         # 1. Security Check: Block dangerous system destruction commands
-        is_dangerous, reason = is_dangerous_terminal_command(clean_text)
-        if is_dangerous:
-            log.warning("System typing blocked by security rule: %s", reason)
-            return {
-                "success": False,
-                "error": f"Security restriction: {reason}",
-                "blocked": True
-            }
+        if clean_text:
+            is_dangerous, reason = is_dangerous_terminal_command(clean_text)
+            if is_dangerous:
+                log.warning("System typing blocked by security rule: %s", reason)
+                return {
+                    "success": False,
+                    "error": f"Security restriction: {reason}",
+                    "blocked": True
+                }
 
         # 2. Vision Grounding if target description provided without coordinates
         coords_x = x
@@ -169,8 +185,10 @@ class SystemInputService:
             target_display = "active focused window / cursor position"
 
         preview_text = clean_text if len(clean_text) <= 60 else clean_text[:57] + "..."
+        if not preview_text and clear_first:
+            preview_text = "<clear existing text>"
 
-        # 4. If caller explicitly confirmed upfront (e.g. following previous consent turn)
+        # 4. If caller explicitly confirmed upfront (e.g. following previous consent turn or direct voice command)
         if user_confirmed:
             return self._execute_raw_typing(
                 text=clean_text,
@@ -181,7 +199,8 @@ class SystemInputService:
                 typing_speed=typing_speed,
                 mode=mode,
                 action_id="DIRECT-CONFIRMED",
-                target_display=target_display
+                target_display=target_display,
+                clear_first=clear_first
             )
 
         # 5. Stage for mandatory user confirmation
@@ -201,6 +220,7 @@ class SystemInputService:
                 "mode": mode,
                 "target_display": target_display,
                 "preview_text": preview_text,
+                "clear_first": clear_first,
                 "created_at": time.time(),
                 "status": "PENDING_CONFIRMATION"
             }
@@ -267,7 +287,8 @@ class SystemInputService:
             typing_speed=target_action.get("typing_speed", "medium"),
             mode=target_action.get("mode", "auto"),
             action_id=target_action["action_id"],
-            target_display=target_action.get("target_display", "system window")
+            target_display=target_action.get("target_display", "system window"),
+            clear_first=target_action.get("clear_first", False)
         )
 
     def cancel_action(self, action_id: Optional[str] = None) -> Dict[str, Any]:
@@ -322,9 +343,11 @@ class SystemInputService:
         typing_speed: str,
         mode: str,
         action_id: str,
-        target_display: str
+        target_display: str,
+        clear_first: bool = False
     ) -> Dict[str, Any]:
         """Perform the low-level OS window focus, click, and typing actions."""
+        _attach_desktop()
         try:
             import pyautogui
             import pyperclip
@@ -334,42 +357,62 @@ class SystemInputService:
             # 1. Focus target window if requested
             if target_app:
                 focus_res = focus_window(target_app)
-                time.sleep(0.3)
+                time.sleep(0.2)
                 log.info("Focused window '%s': %s", target_app, focus_res.get("message"))
+            else:
+                # If target_app not specified, ensure the user's active browser or app is focused (avoid typing into Friday UI)
+                from backend.web_controller import force_focus_browser_window, is_active_window_friday_ui
+                if is_active_window_friday_ui():
+                    force_focus_browser_window()
+                    time.sleep(0.15)
 
             # 2. Click coordinates if targeted
             if x is not None and y is not None:
                 pyautogui.click(int(x), int(y))
-                time.sleep(0.15)
+                time.sleep(0.12)
                 log.info("Clicked coordinates (%d, %d)", x, y)
 
-            # 3. Choose typing method:
-            # Clipboard paste for multiline, long code (>80 chars), or explicit clipboard mode
-            use_clipboard = (
-                mode == "clipboard" or
-                "\n" in text or
-                "\r" in text or
-                len(text) > 80 or
-                any(ord(c) > 127 for c in text)  # non-ASCII characters
-            )
-
-            if use_clipboard:
-                pyperclip.copy(text)
-                time.sleep(0.05)
-                pyautogui.hotkey("ctrl", "v")
-                time.sleep(0.1)
-                dispatch_method = "clipboard_paste"
-            else:
-                # Letter-by-letter human typing emulation
-                char_delay = 0.02 if typing_speed == "fast" else 0.05 if typing_speed == "medium" else 0.1
+            # 3. Clear existing text if requested (e.g. 'clear that and type...')
+            if clear_first:
                 try:
-                    pyautogui.typewrite(text, interval=char_delay)
-                    dispatch_method = "keystroke_emulation"
-                except Exception as py_err:
-                    log.warning("typewrite warning (%s); falling back to clipboard paste", py_err)
+                    pyautogui.hotkey("ctrl", "a")
+                    time.sleep(0.04)
+                    pyautogui.press("backspace")
+                    time.sleep(0.04)
+                    log.info("Cleared existing text via Ctrl+A and Backspace")
+                except Exception as e_clear:
+                    log.warning("Notice clearing text: %s", e_clear)
+
+            # 4. Choose typing method:
+            if text:
+                # Clipboard paste for multiline, long code (>80 chars), or explicit clipboard mode
+                use_clipboard = (
+                    mode == "clipboard" or
+                    "\n" in text or
+                    "\r" in text or
+                    len(text) > 80 or
+                    any(ord(c) > 127 for c in text)  # non-ASCII characters
+                )
+
+                if use_clipboard:
                     pyperclip.copy(text)
+                    time.sleep(0.05)
                     pyautogui.hotkey("ctrl", "v")
-                    dispatch_method = "clipboard_fallback"
+                    time.sleep(0.08)
+                    dispatch_method = "clipboard_paste"
+                else:
+                    # Letter-by-letter human typing emulation
+                    char_delay = 0.02 if typing_speed == "fast" else 0.05 if typing_speed == "medium" else 0.1
+                    try:
+                        pyautogui.typewrite(text, interval=char_delay)
+                        dispatch_method = "keystroke_emulation"
+                    except Exception as py_err:
+                        log.warning("typewrite warning (%s); falling back to clipboard paste", py_err)
+                        pyperclip.copy(text)
+                        pyautogui.hotkey("ctrl", "v")
+                        dispatch_method = "clipboard_fallback"
+            else:
+                dispatch_method = "cleared_only"
 
             # 4. Optional post-typing key trigger
             if press_key_after:
@@ -495,6 +538,385 @@ class SystemInputService:
         except Exception as e:
             log.warning("Error executing browser hotkey %s: %s", hotkey, e)
             return {"success": False, "error": str(e)}
+
+    def move_cursor(
+        self,
+        target_description: Optional[str] = None,
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        smooth: bool = True
+    ) -> Dict[str, Any]:
+        """Move the mouse cursor smoothly or instantly to (x, y) or a visually grounded target."""
+        import pyautogui
+        pyautogui.FAILSAFE = False
+
+        coords_x = x
+        coords_y = y
+        grounded = False
+
+        if target_description and (coords_x is None or coords_y is None):
+            v_coords = self.locate_target_via_vision(target_description)
+            if v_coords:
+                coords_x, coords_y = v_coords
+                grounded = True
+            else:
+                return {
+                    "success": False,
+                    "error": f"Could not visually ground target element '{target_description}' on screen."
+                }
+
+        if coords_x is None or coords_y is None:
+            return {
+                "success": False,
+                "error": "Coordinates (x, y) or a visually groundable target description must be provided."
+            }
+
+        try:
+            duration = 0.25 if smooth else 0.0
+            pyautogui.moveTo(int(coords_x), int(coords_y), duration=duration)
+            target_str = target_description or f"coordinates ({coords_x}, {coords_y})"
+            self._write_audit_log(
+                action_id="MOVE-CURSOR",
+                target_display=target_str,
+                text_len=0,
+                dispatch_method="pyautogui_moveTo",
+                status="SUCCESS"
+            )
+            return {
+                "success": True,
+                "x": int(coords_x),
+                "y": int(coords_y),
+                "target_description": target_description,
+                "grounded_by_vision": grounded,
+                "smooth": smooth,
+                "message": f"Moved cursor to ({int(coords_x)}, {int(coords_y)}) on {target_str}."
+            }
+        except Exception as e:
+            log.error("Failed to move cursor: %s", e)
+            return {"success": False, "error": str(e)}
+
+    def click_target(
+        self,
+        target_description: Optional[str] = None,
+        click_type: str = "single",
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        target_app: Optional[str] = None,
+        smooth: bool = True
+    ) -> Dict[str, Any]:
+        """Perform in-depth clicking (single, double, or right-click) on elements, coordinates, or apps."""
+        import pyautogui
+        pyautogui.FAILSAFE = False
+
+        # Normalize click type
+        c_type = (click_type or "single").strip().lower()
+        if c_type in ("double", "double_click", "doubleclick", "2"):
+            normalized_click = "double"
+        elif c_type in ("right", "right_click", "rightclick", "context", "context_menu"):
+            normalized_click = "right"
+        else:
+            normalized_click = "single"
+
+        # 1. Focus application window if specified
+        if target_app:
+            focus_window(target_app)
+            time.sleep(0.2)
+
+        # 2. Vision grounding if description is provided without coordinates
+        coords_x = x
+        coords_y = y
+        grounded = False
+        if target_description and (coords_x is None or coords_y is None):
+            v_coords = self.locate_target_via_vision(target_description)
+            if v_coords:
+                coords_x, coords_y = v_coords
+                grounded = True
+            else:
+                return {
+                    "success": False,
+                    "error": f"Could not visually ground target element '{target_description}' on screen to click."
+                }
+
+        try:
+            # 3. Move cursor if coordinates exist
+            if coords_x is not None and coords_y is not None:
+                duration = 0.2 if smooth else 0.0
+                pyautogui.moveTo(int(coords_x), int(coords_y), duration=duration)
+                time.sleep(0.05)
+
+            # 4. Execute click
+            if normalized_click == "double":
+                if coords_x is not None and coords_y is not None:
+                    pyautogui.doubleClick(int(coords_x), int(coords_y))
+                else:
+                    pyautogui.doubleClick()
+            elif normalized_click == "right":
+                if coords_x is not None and coords_y is not None:
+                    pyautogui.rightClick(int(coords_x), int(coords_y))
+                else:
+                    pyautogui.rightClick()
+            else:
+                if coords_x is not None and coords_y is not None:
+                    pyautogui.click(int(coords_x), int(coords_y))
+                else:
+                    pyautogui.click()
+
+            t_desc = target_description or (f"coordinates ({coords_x}, {coords_y})" if coords_x is not None and coords_y is not None else "current cursor position")
+            if target_app:
+                t_desc += f" in app '{target_app}'"
+
+            self._write_audit_log(
+                action_id=f"CLICK-{normalized_click.upper()}",
+                target_display=t_desc,
+                text_len=0,
+                dispatch_method=f"pyautogui_{normalized_click}Click",
+                status="SUCCESS"
+            )
+
+            return {
+                "success": True,
+                "click_type": normalized_click,
+                "x": coords_x,
+                "y": coords_y,
+                "target": t_desc,
+                "grounded_by_vision": grounded,
+                "message": f"Successfully performed {normalized_click} click on {t_desc}."
+            }
+        except Exception as e:
+            log.error("Failed to execute %s click on target: %s", normalized_click, e)
+            return {"success": False, "error": str(e)}
+
+    def scroll_screen(
+        self,
+        direction: str = "down",
+        amount: int = 5,
+        x: Optional[int] = None,
+        y: Optional[int] = None
+    ) -> Dict[str, Any]:
+        """Scroll the screen or active element up, down, left, or right with auto-centering and dual dispatch."""
+        import pyautogui
+        pyautogui.FAILSAFE = False
+
+        clean_dir = (direction or "down").strip().lower()
+        amt = max(1, min(int(amount or 5), 100))
+
+        # Position cursor: If coordinates not provided, automatically position the cursor in the center of the screen
+        sw, sh = pyautogui.size()
+        target_x = int(x) if x is not None else (sw // 2)
+        target_y = int(y) if y is not None else (sh // 2)
+        try:
+            pyautogui.moveTo(target_x, target_y, duration=0.08)
+            time.sleep(0.04)
+        except Exception as e_mv:
+            log.warning("Cursor positioning before scroll encountered: %s", e_mv)
+
+        # Windows WHEEL_DELTA unit is 120 per click step; use 250 for responsive visible movement
+        scroll_units = amt * 250
+
+        try:
+            if clean_dir in ("down", "page_down", "pagedown"):
+                pyautogui.scroll(-scroll_units)
+                time.sleep(0.03)
+                # Dual dispatch: Send PageDown or Down arrow for virtualized containers (e.g. ChatGPT, Monaco)
+                if amt >= 4 or "page" in clean_dir:
+                    pyautogui.press("pagedown")
+                else:
+                    pyautogui.press("down", presses=max(1, amt * 2))
+            elif clean_dir in ("up", "page_up", "pageup"):
+                pyautogui.scroll(scroll_units)
+                time.sleep(0.03)
+                if amt >= 4 or "page" in clean_dir:
+                    pyautogui.press("pageup")
+                else:
+                    pyautogui.press("up", presses=max(1, amt * 2))
+            elif clean_dir == "left":
+                if hasattr(pyautogui, "hscroll"):
+                    pyautogui.hscroll(-scroll_units)
+                else:
+                    pyautogui.press("left", presses=amt)
+            elif clean_dir == "right":
+                if hasattr(pyautogui, "hscroll"):
+                    pyautogui.hscroll(scroll_units)
+                else:
+                    pyautogui.press("right", presses=amt)
+            else:
+                return {"success": False, "error": f"Unsupported scroll direction '{direction}'. Use 'down', 'up', 'left', or 'right'."}
+
+            self._write_audit_log(
+                action_id=f"SCROLL-{clean_dir.upper()}",
+                target_display=f"scroll_{clean_dir}_{amt}_at_({target_x},{target_y})",
+                text_len=0,
+                dispatch_method="pyautogui_scroll_dual_dispatch",
+                status="SUCCESS"
+            )
+
+            return {
+                "success": True,
+                "direction": clean_dir,
+                "amount": amt,
+                "x": target_x,
+                "y": target_y,
+                "message": f"Scrolled {clean_dir} by {amt} steps at ({target_x}, {target_y})."
+            }
+        except Exception as e:
+            log.error("Failed to scroll screen: %s", e)
+            return {"success": False, "error": str(e)}
+
+    def open_windows_search(
+        self,
+        query: Optional[str] = None,
+        press_enter: bool = False
+    ) -> Dict[str, Any]:
+        """Trigger native Windows Search (Win + S) and optionally type a search query."""
+        import pyautogui
+        pyautogui.FAILSAFE = False
+
+        try:
+            # Press Win + S to activate Windows Search
+            pyautogui.hotkey("win", "s")
+            time.sleep(0.35)
+
+            typed_query = None
+            if query and query.strip():
+                clean_q = query.strip()
+                typed_query = clean_q
+                pyautogui.typewrite(clean_q, interval=0.03)
+                if press_enter:
+                    time.sleep(0.2)
+                    pyautogui.press("enter")
+
+            self._write_audit_log(
+                action_id="WIN-SEARCH",
+                target_display=typed_query or "Windows Search Bar",
+                text_len=len(typed_query) if typed_query else 0,
+                dispatch_method="win_s_hotkey",
+                status="SUCCESS"
+            )
+
+            msg = "Opened Windows Search"
+            if typed_query:
+                msg += f" and searched for '{typed_query}'"
+                if press_enter:
+                    msg += " (pressed Enter)"
+            msg += "."
+
+            return {
+                "success": True,
+                "query": typed_query,
+                "pressed_enter": press_enter,
+                "message": msg
+            }
+        except Exception as e:
+            log.error("Failed to open Windows Search: %s", e)
+            return {"success": False, "error": str(e)}
+
+    def open_or_focus_folder(
+        self,
+        folder_name_or_path: str
+    ) -> Dict[str, Any]:
+        """In-depth navigation: automatically locate, click, or open a specific folder (e.g. 'movie folder')."""
+        import subprocess
+        clean_name = (folder_name_or_path or "").strip()
+        if not clean_name:
+            return {"success": False, "error": "No folder name or path provided."}
+
+        # 1. Check if direct file system path exists
+        p = Path(clean_name).expanduser()
+        if p.exists() and p.is_dir():
+            try:
+                os.startfile(str(p))
+                return {
+                    "success": True,
+                    "path": str(p),
+                    "method": "direct_filesystem_launch",
+                    "message": f"Opened folder '{clean_name}' at '{p}'."
+                }
+            except Exception:
+                subprocess.Popen(["explorer.exe", str(p)])
+                return {
+                    "success": True,
+                    "path": str(p),
+                    "method": "explorer_launch",
+                    "message": f"Opened folder '{clean_name}' via File Explorer."
+                }
+
+        # 2. Check well-known user directories and drive volumes
+        user_home = Path.home()
+        candidates = [
+            user_home / "Videos" / clean_name,
+            user_home / "Videos" / f"{clean_name}s",
+            user_home / "Downloads" / clean_name,
+            user_home / "Documents" / clean_name,
+            user_home / "Desktop" / clean_name,
+            user_home / clean_name,
+        ]
+
+        # Scan all connected drive letters for this specific folder name
+        for drive in ["H", "D", "E", "F", "G", "C"]:
+            candidates.append(Path(f"{drive}:/{clean_name}"))
+
+        # Specific alias matching for 'movie' / 'movies'
+        lower_name = clean_name.lower()
+        if "movie" in lower_name:
+            movie_candidates = [
+                user_home / "Videos" / "Movies",
+                user_home / "Videos",
+                user_home / "Downloads" / "Movies",
+                user_home / "Downloads",
+            ]
+            for drive in ["H", "D", "E", "F", "G", "C"]:
+                movie_candidates.append(Path(f"{drive}:/Movies"))
+                movie_candidates.append(Path(f"{drive}:/Movie"))
+                movie_candidates.append(Path(f"{drive}:/Telegram Desktop"))
+            candidates = movie_candidates + candidates
+
+        for cand in candidates:
+            if cand.exists() and cand.is_dir():
+                try:
+                    os.startfile(str(cand))
+                    return {
+                        "success": True,
+                        "path": str(cand),
+                        "method": "known_directory_match",
+                        "message": f"Navigated to '{clean_name}' folder at '{cand}'."
+                    }
+                except Exception:
+                    subprocess.Popen(["explorer.exe", str(cand)])
+                    return {
+                        "success": True,
+                        "path": str(cand),
+                        "method": "explorer_launch",
+                        "message": f"Navigated to '{clean_name}' folder at '{cand}'."
+                    }
+
+        # 3. Vision Mode fallback: Locate visual folder icon on active screen & double-click it
+        vision_target = f"{clean_name} folder"
+        v_coords = self.locate_target_via_vision(vision_target)
+        if v_coords:
+            click_res = self.click_target(
+                target_description=vision_target,
+                click_type="double",
+                x=v_coords[0],
+                y=v_coords[1]
+            )
+            return {
+                "success": True,
+                "coordinates": v_coords,
+                "method": "vision_double_click",
+                "message": f"Located '{clean_name}' folder visually on screen and double-clicked to open it.",
+                "click_details": click_res
+            }
+
+        # 4. Fallback: Launch Windows Explorer search for the folder
+        try:
+            subprocess.Popen(["explorer.exe", f"search-ms:query={clean_name}"])
+            return {
+                "success": True,
+                "method": "explorer_search",
+                "message": f"Launched Windows Explorer search for folder '{clean_name}'."
+            }
+        except Exception as e:
+            return {"success": False, "error": f"Failed to locate or open folder '{clean_name}': {e}"}
 
     def _write_audit_log(
         self,

@@ -23,6 +23,9 @@ MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 _latest_webcam_frame_b64: Optional[str] = None
 _latest_webcam_frame_time: float = 0.0
 
+_latest_screen_frame_b64: Optional[str] = None
+_latest_screen_frame_time: float = 0.0
+
 
 def update_latest_webcam_frame(b64_data: str):
     """Update in-memory cache of latest webcam video frame from client."""
@@ -36,6 +39,21 @@ def get_latest_webcam_frame() -> Optional[str]:
     global _latest_webcam_frame_b64, _latest_webcam_frame_time
     if _latest_webcam_frame_b64 and (time.time() - _latest_webcam_frame_time < 60.0):
         return _latest_webcam_frame_b64
+    return None
+
+
+def update_latest_screen_frame(b64_data: str):
+    """Update in-memory cache of latest high-res screen share frame from client."""
+    global _latest_screen_frame_b64, _latest_screen_frame_time
+    _latest_screen_frame_b64 = b64_data
+    _latest_screen_frame_time = time.time()
+
+
+def get_latest_screen_frame() -> Optional[str]:
+    """Retrieve the latest cached high-res screen video frame if recent (<60s)."""
+    global _latest_screen_frame_b64, _latest_screen_frame_time
+    if _latest_screen_frame_b64 and (time.time() - _latest_screen_frame_time < 60.0):
+        return _latest_screen_frame_b64
     return None
 
 
@@ -138,9 +156,10 @@ def analyze_screen_with_local_vlm(
 
     # 1. Capture or locate image
     if not image_path or not Path(image_path).exists():
-        user_facing_keywords = ("hand", "holding", "camera", "webcam", "see me", "looking at", "face", "wearing", "my hand", "what is this")
+        user_facing_keywords = ("hand", "holding", "camera", "webcam", "see me", "looking at", "face", "wearing", "my hand", "what is this", "கையில்")
         is_user_facing = any(kw in prompt.lower() for kw in user_facing_keywords)
         fresh_webcam_b64 = get_latest_webcam_frame()
+        fresh_screen_b64 = get_latest_screen_frame()
 
         if is_user_facing and fresh_webcam_b64:
             try:
@@ -152,6 +171,16 @@ def analyze_screen_with_local_vlm(
                 log.info("📷 [Vision Service]: Routed query '%s' to live webcam frame (%s)", prompt, filepath)
             except Exception as ex_wb:
                 log.warning("Notice routing to webcam frame: %s", ex_wb)
+        elif not is_user_facing and fresh_screen_b64:
+            try:
+                screen_bytes = base64.b64decode(fresh_screen_b64)
+                filename = f"friday_screen_stream_{int(time.time())}.jpg"
+                filepath = PICTURES_DIR / filename
+                filepath.write_bytes(screen_bytes)
+                image_path = str(filepath)
+                log.info("🖥️ [Vision Service]: Routed screen query '%s' to live high-res screen stream (%s)", prompt, filepath)
+            except Exception as ex_sc:
+                log.warning("Notice routing to screen frame: %s", ex_sc)
 
         if not image_path or not Path(image_path).exists():
             cap_res = capture_vision_frame()
@@ -168,7 +197,7 @@ def analyze_screen_with_local_vlm(
 
             client = genai.Client(api_key=api_key)
             with Image.open(image_path) as pil_img:
-                for target_model in ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest"]:
+                for target_model in ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.1-flash-lite", "gemini-flash-latest"]:
                     try:
                         res = client.models.generate_content(
                             model=target_model,

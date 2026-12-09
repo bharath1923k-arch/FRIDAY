@@ -470,36 +470,40 @@ def set_brightness(
     global _last_brightness_query_time
     _last_brightness_query_time = time.time()
 
-    # 1. Apply native Windows GDI Gamma Ramp (Immediate visual change on desktop & all monitors)
+    # 1. Apply native Windows GDI Gamma Ramp (Immediate visual change on desktop & all monitors - 0.1ms latency)
     gamma_applied = _apply_gamma_brightness(target)
 
-    # 2. Also attempt DXVA2 DDC/CI hardware command if supported by the display
-    try:
-        dxva2 = ctypes.windll.dxva2
-        user32 = ctypes.windll.user32
-        class PHYSICAL_MONITOR(ctypes.Structure):
-            _fields_ = [('hPhysicalMonitor', wintypes.HANDLE), ('szPhysicalMonitorDescription', wintypes.WCHAR * 128)]
-        hwnd = user32.GetDesktopWindow()
-        hMonitor = user32.MonitorFromWindow(hwnd, 1)
-        count = wintypes.DWORD()
-        if dxva2.GetNumberOfPhysicalMonitorsFromHMONITOR(hMonitor, ctypes.byref(count)) and count.value > 0:
-            monitors = (PHYSICAL_MONITOR * count.value)()
-            if dxva2.GetPhysicalMonitorsFromHMONITOR(hMonitor, count.value, monitors):
-                hPhys = monitors[0].hPhysicalMonitor
-                dxva2.SetMonitorBrightness(hPhys, target)
-                dxva2.DestroyPhysicalMonitors(count.value, monitors)
-    except Exception:
-        pass
+    # 2. Also attempt DXVA2 DDC/CI hardware command in background daemon thread (does not block instant 6ms UI response)
+    import threading
+    def _bg_hardware_sync(b_target):
+        try:
+            dxva2 = ctypes.windll.dxva2
+            user32 = ctypes.windll.user32
+            class PHYSICAL_MONITOR(ctypes.Structure):
+                _fields_ = [('hPhysicalMonitor', wintypes.HANDLE), ('szPhysicalMonitorDescription', wintypes.WCHAR * 128)]
+            hwnd = user32.GetDesktopWindow()
+            hMonitor = user32.MonitorFromWindow(hwnd, 1)
+            count = wintypes.DWORD()
+            if dxva2.GetNumberOfPhysicalMonitorsFromHMONITOR(hMonitor, ctypes.byref(count)) and count.value > 0:
+                monitors = (PHYSICAL_MONITOR * count.value)()
+                if dxva2.GetPhysicalMonitorsFromHMONITOR(hMonitor, count.value, monitors):
+                    hPhys = monitors[0].hPhysicalMonitor
+                    dxva2.SetMonitorBrightness(hPhys, b_target)
+                    dxva2.DestroyPhysicalMonitors(count.value, monitors)
+        except Exception:
+            pass
 
-    # 3. Also attempt WMI ACPI for laptops with internal displays
-    ps_cmd = (
-        f"(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods)"
-        f".WmiSetBrightness(1, {target})"
-    )
-    try:
-        subprocess.run(["powershell", "-Command", ps_cmd], capture_output=True, timeout=1)
-    except Exception:
-        pass
+    threading.Thread(target=_bg_hardware_sync, args=(target,), daemon=True).start()
+
+    # 3. Only if GDI gamma ramp could not be applied, dispatch WMI in a background thread to prevent blocking event loop
+    if not gamma_applied:
+        def _bg_wmi_set(b_target):
+            try:
+                ps_cmd = f"(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1, {b_target})"
+                subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd], capture_output=True, timeout=1)
+            except Exception:
+                pass
+        threading.Thread(target=_bg_wmi_set, args=(target,), daemon=True).start()
 
     return {
         "success": True,

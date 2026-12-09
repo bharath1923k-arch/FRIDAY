@@ -19,7 +19,7 @@ def test_transient_cracker_rejection():
     
     # Verify that evaluate_barge_in will NOT trigger on cracker
     for _ in range(5):
-        assert filter_engine.evaluate_barge_in(raw) is False
+        assert filter_engine.evaluate_barge_in(raw)["barge_in"] is False
 
 def test_sustained_human_voice_acceptance():
     filter_engine = AcousticFilter(sample_rate=16000)
@@ -44,7 +44,7 @@ def test_sustained_human_voice_acceptance():
     # After consecutive speech frames, barge-in should trigger
     triggered = False
     for _ in range(3):
-        if filter_engine.evaluate_barge_in(raw, required_consecutive_frames=3):
+        if filter_engine.evaluate_barge_in(raw, required_consecutive_frames=3)["barge_in"]:
             triggered = True
             break
     assert triggered is True

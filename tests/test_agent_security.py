@@ -34,6 +34,7 @@ from backend.sentinel_agent import app as sentinel_app
 from backend.code_agent import app as code_app
 from backend.github_agent import app as github_app
 from backend.linkedin_agent import app as linkedin_app
+from backend.mail_agent import app as mail_app
 
 
 # ==============================================================================
@@ -215,6 +216,7 @@ AGENT_APPS = [
     ("code", code_app, "/api/code/execute", {"tool": "status", "arguments": {}}),
     ("github", github_app, "/api/github/execute", {"tool": "status", "arguments": {}}),
     ("linkedin", linkedin_app, "/api/linkedin/execute", {"tool": "status", "arguments": {}}),
+    ("mail", mail_app, "/api/mail/execute", {"name": "check_emails", "args": {}}),
 ]
 
 

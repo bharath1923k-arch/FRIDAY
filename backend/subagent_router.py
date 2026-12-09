@@ -82,6 +82,45 @@ AGENT_KEY_MAP = {
     "document": "vault",
     "file": "vault",
     "encrypted": "vault",
+    # Port 8012: Mail Monitoring Agent
+    "mail": "mail",
+    "mail agent": "mail",
+    "email": "mail",
+    "inbox": "mail",
+    "gmail": "mail",
+    "outlook": "mail",
+    "imap": "mail",
+    # Port 8013: Career Hunter Agent
+    "career": "career",
+    "career agent": "career",
+    "job": "career",
+    "jobs": "career",
+    "interview": "career",
+    "hire": "career",
+    "resume": "career",
+    "ats": "career",
+    "application": "career",
+    # Port 8000: Offensive Security / VAPT Agent
+    "vapt": "vapt",
+    "vapt agent": "vapt",
+    "pentest": "vapt",
+    "pentesting": "vapt",
+    "penetration testing": "vapt",
+    "cyber": "vapt",
+    "cybersecurity": "vapt",
+    "security scan": "vapt",
+    # Port 8000: E.D.I.T.H. Vision Sentry & Defense
+    "sentry": "sentry",
+    "sentry agent": "sentry",
+    "edith": "sentry",
+    "intruder": "sentry",
+    "desk defense": "sentry",
+    # Port 8000: Academic Knowledge & 16-Mark Canvas
+    "study_guide": "study_guide",
+    "canvas": "study_guide",
+    "academic": "study_guide",
+    "16mark": "study_guide",
+    "knowledge canvas": "study_guide",
     # Port 3000 / 8000: Spidy Quant Trading Agent
     "trading": "trading",
     "trading agent": "trading",
@@ -190,6 +229,46 @@ SUBAGENT_DIRECTORY = AGENTS_METADATA = {
         "role": "Encrypted File Vault & Universal Document Inspector",
         "icon": "🔒",
         "quick_actions": ["List Encrypted Vault Files", "Inspect Document (PDF/DOCX)", "Clean Ephemeral Files"]
+    },
+    "mail": {
+        "name": "Mail Monitoring Agent",
+        "port": 8012,
+        "drawer_action": "open_mail_drawer",
+        "role": "Autonomous Inbox Surveillance, AI Triage & Voice Briefing",
+        "icon": "📬",
+        "quick_actions": ["Check Important Emails", "Sync Inbox", "Triage High Priority", "Draft Urgent Reply"]
+    },
+    "career": {
+        "name": "Career Hunter Agent",
+        "port": 8013,
+        "drawer_action": "open_career_drawer",
+        "role": "Autonomous Multi-Channel Career & Opportunity Acquisition",
+        "icon": "💼",
+        "quick_actions": ["Check Career Pipeline", "Generate Job Pitch", "Compile ATS Resume", "Audit Email Deliverability"]
+    },
+    "vapt": {
+        "name": "VAPT Cyber Recon Agent",
+        "port": 8000,
+        "drawer_action": "open_vapt_drawer",
+        "role": "Offensive Security, Port Recon & CVSS Risk Scorer",
+        "icon": "🛡️",
+        "quick_actions": ["Scan Target Host", "Audit Security Headers", "CVSS Risk Scorer", "16-Mark Study Guide"]
+    },
+    "sentry": {
+        "name": "E.D.I.T.H. Vision Sentry",
+        "port": 8000,
+        "drawer_action": "open_sentry_drawer",
+        "role": "Physical Workstation & Intruder Defense",
+        "icon": "👁️‍🗨️",
+        "quick_actions": ["Arm Sentry Mode", "Disarm Sentry Mode", "Sentry Presence Log", "Lock Workstation"]
+    },
+    "study_guide": {
+        "name": "Academic Knowledge Studio",
+        "port": 8000,
+        "drawer_action": "open_knowledge_canvas",
+        "role": "University 16-Mark Deep Academic Canvas",
+        "icon": "🎓",
+        "quick_actions": ["16-Mark Exam Blueprint", "6-Phase PTES Lifecycle", "Testing Matrix", "Export to Desktop"]
     }
 }
 
@@ -296,6 +375,59 @@ class SubagentRouter:
                     count = len(res) if isinstance(res, list) else 0
                     spoken_summary = f"Encrypted Vault Agent holds {count} secure files, Sir!"
                     result_payload = {"files": res, "count": count}
+
+            elif canon_key == "mail":
+                from backend.mail_service import mail_service
+                if "sync" in task_clean.lower() or "refresh" in task_clean.lower():
+                    res = mail_service.sync_inbox()
+                    synced = res.get("synced_count", 0)
+                    urgent = res.get("urgent_detected", 0)
+                    spoken_summary = f"Mail Agent synced inbox: {synced} new messages, {urgent} urgent items detected, Sir!"
+                    result_payload = res
+                elif "draft" in task_clean.lower() or "reply" in task_clean.lower():
+                    uid = int(params.get("uid", 0))
+                    inst = params.get("instructions", task_clean)
+                    tone = params.get("tone", "professional")
+                    res = mail_service.draft_reply(uid=uid, instructions=inst, tone=tone)
+                    spoken_summary = f"Mail Agent prepared draft reply for {res.get('to', 'sender')}, Sir!"
+                    result_payload = res
+                elif "urgent" in task_clean.lower() or "important" in task_clean.lower():
+                    res = mail_service.get_inbox_messages(filter_mode="urgent", limit=5)
+                    msgs = res.get("messages", [])
+                    spoken_summary = f"Mail Agent found {len(msgs)} urgent items requiring your attention, Sir!"
+                    result_payload = res
+                else:
+                    res = mail_service.generate_executive_summary()
+                    spoken_summary = res.get("briefing_text", "Mailbox checked, Sir.")
+                    result_payload = res
+
+            elif canon_key == "career":
+                from backend.career_service import career_service
+                if "pitch" in task_clean.lower():
+                    comp = params.get("company", "Tech Company")
+                    role = params.get("role_title", "Software Engineer")
+                    recip = params.get("recipient_name", "Hiring Manager")
+                    chan = params.get("channel", "email")
+                    jd = params.get("raw_jd", "")
+                    res = career_service.synthesize_pitch(
+                        company=comp, role_title=role, recipient_name=recip, channel=chan, raw_jd=jd
+                    )
+                    spoken_summary = f"Career Agent generated anti-bot pitch for {role} at {comp}, Sir!"
+                    result_payload = res
+                elif "resume" in task_clean.lower() or "ats" in task_clean.lower():
+                    role = params.get("target_role")
+                    jd = params.get("raw_jd")
+                    res = career_service.ats_engine.compile_ats_resume(
+                        profile=career_service.get_profile(), target_role=role
+                    )
+                    score = res.get("ats_audit", {}).get("ats_compatibility_score", 95)
+                    spoken_summary = f"Career Agent compiled 100% single-column ATS resume with {score}% score, Sir!"
+                    result_payload = res
+                else:
+                    res = career_service.get_pipeline_summary()
+                    total = res.get("total_jobs_tracked", 0)
+                    spoken_summary = f"Career Agent reports {total} tracked opportunities in the pipeline, Sir!"
+                    result_payload = res
 
             elif canon_key == "code":
                 from backend.vscode_bridge import get_active_workspace_context

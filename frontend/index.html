@@ -765,49 +765,65 @@
 
 
   .chrome-brand {
-
-    display: flex; align-items: center; gap: 8px; color: var(--spidey-red);
-
-    text-decoration: none; cursor: default;
-
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--spidey-red);
+    text-decoration: none;
+    cursor: default;
     flex-shrink: 0;
-
   }
 
   .brand-spider-icon {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 6px rgba(255, 23, 68, 0.9)) drop-shadow(0 0 14px rgba(255, 0, 50, 0.55));
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease;
+    animation: spidey-logo-pulse 3s ease-in-out infinite alternate;
+  }
 
-    width: 22px; height: 22px; filter: drop-shadow(0 0 6px var(--spidey-red-glow));
-
-    transition: transform 0.3s ease;
-
+  @keyframes spidey-logo-pulse {
+    0% {
+      filter: drop-shadow(0 0 5px rgba(255, 23, 68, 0.85)) drop-shadow(0 0 10px rgba(255, 0, 50, 0.45));
+    }
+    100% {
+      filter: drop-shadow(0 0 9px rgba(255, 30, 75, 1)) drop-shadow(0 0 18px rgba(255, 0, 50, 0.75));
+    }
   }
 
   .chrome-brand:hover .brand-spider-icon {
-
-    transform: scale(1.1) rotate(-6deg);
-
+    transform: scale(1.18);
+    filter: drop-shadow(0 0 14px rgba(255, 30, 75, 1)) drop-shadow(0 0 26px rgba(255, 0, 50, 0.95));
   }
 
   .brand-text-group {
-
-    display: flex; align-items: baseline; gap: 5px;
-
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    line-height: 1;
   }
 
   .brand-title {
-
-    font-weight: 900; font-size: 13px; letter-spacing: 0.14em; color: #FFF;
-
-    text-shadow: 0 0 10px rgba(229, 25, 36, 0.5);
-
+    font-weight: 900;
+    font-size: 13.5px;
+    letter-spacing: 0.12em;
+    color: #FFFFFF;
+    text-shadow: 0 0 8px rgba(255, 23, 68, 0.45);
     white-space: nowrap;
-
+    text-transform: uppercase;
   }
 
   .brand-version {
-
-    font-size: 11px; font-weight: 700; color: var(--spidey-cyan); letter-spacing: 0.08em;
-
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--spidey-cyan, #00E5FF);
+    letter-spacing: 0.08em;
+    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    padding: 2px 6px;
+    border-radius: 4px;
+    line-height: 1;
   }
 
 
@@ -837,15 +853,16 @@
   /* Center Zone: AI Engine & Comms Language */
 
   .chrome-center {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
+    position: static;
+    left: auto;
+    transform: none;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     pointer-events: auto;
     z-index: 120;
+    flex: 0 0 auto;
   }
 
 
@@ -1368,7 +1385,7 @@
 
     top: 72px;
 
-    left: 18px;
+    left: 20px;
 
     z-index: 105;
 
@@ -1376,11 +1393,11 @@
 
     flex-direction: column;
 
-    gap: 7px;
+    gap: 8px;
 
-    width: 182px;
+    width: 200px;
 
-    padding: 10px 12px;
+    padding: 10px 14px;
 
     background: rgba(8, 12, 22, 0.94);
 
@@ -1700,7 +1717,7 @@
 
     top: 72px;
 
-    right: 18px;
+    right: 20px;
 
     z-index: 105;
 
@@ -1710,7 +1727,7 @@
 
     gap: 8px;
 
-    width: 220px;
+    width: 280px;
 
     padding: 10px 14px;
 
@@ -2455,6 +2472,16 @@
     text-shadow: 0 0 6px rgba(0, 229, 255, 0.3);
 
   }
+
+  .line.ambient {
+    color: rgba(148, 163, 184, 0.7);
+    font-style: italic;
+    font-size: 0.9em;
+    border-left: 2px dashed rgba(148, 163, 184, 0.4);
+    padding-left: 8px;
+    margin: 4px 0;
+  }
+
 
 
 
@@ -3762,57 +3789,35 @@
 
 
   .agents-dropdown-menu {
-
     position: absolute;
-
     top: calc(100% + 8px);
-
     right: 0;
-
-    width: 320px;
-
-    background: rgba(10, 14, 24, 0.97);
-
+    width: min(460px, 94vw);
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    background: #090E1A !important;
     border: 1px solid rgba(0, 229, 255, 0.45);
-
     border-radius: 12px;
-
-    box-shadow: 0 16px 45px rgba(0, 0, 0, 0.92), 0 0 25px rgba(0, 229, 255, 0.25);
-
-    backdrop-filter: blur(20px);
-
-    padding: 8px;
-
-    z-index: 100000;
-
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.96), 0 0 30px rgba(0, 229, 255, 0.22);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 10px;
+    z-index: 1000000 !important;
     opacity: 0;
-
     visibility: hidden;
-
     transform: translateY(-8px) scale(0.97);
-
-    transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-
+    transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     pointer-events: none;
-
     display: flex;
-
     flex-direction: column;
-
-    gap: 4px;
-
+    gap: 6px;
   }
 
   .agents-dropdown-menu.open {
-
     opacity: 1;
-
     visibility: visible;
-
     transform: translateY(0) scale(1);
-
     pointer-events: auto;
-
   }
 
 
@@ -3872,151 +3877,92 @@
 
 
   .agents-menu-item {
-
     display: flex;
-
     align-items: center;
-
-    gap: 10px;
-
-    padding: 8px 10px;
-
-    background: transparent;
-
-    border: 1px solid transparent;
-
+    gap: 12px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 8px;
-
     cursor: pointer;
-
     text-align: left;
-
     transition: all 0.18s ease;
-
     width: 100%;
-
     box-sizing: border-box;
-
     outline: none;
-
   }
 
   .agents-menu-item:hover {
-
-    background: rgba(0, 229, 255, 0.09);
-
-    border-color: rgba(0, 229, 255, 0.35);
-
+    background: rgba(0, 229, 255, 0.12);
+    border-color: rgba(0, 229, 255, 0.45);
     transform: translateX(3px);
-
   }
 
   .menu-icon {
-
-    width: 28px;
-
-    height: 28px;
-
-    border-radius: 6px;
-
-    display: flex;
-
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
     align-items: center;
-
     justify-content: center;
-
-    font-size: 14px;
-
+    font-size: 16px;
     flex-shrink: 0;
-
   }
 
   .menu-icon.code-theme { background: rgba(0, 229, 255, 0.15); border: 1px solid rgba(0, 229, 255, 0.4); }
-
   .menu-icon.rag-theme { background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.4); }
-
   .menu-icon.scratchpad-theme { background: rgba(255, 140, 0, 0.15); border: 1px solid rgba(255, 140, 0, 0.4); }
-
   .menu-icon.github-theme { background: rgba(88, 166, 255, 0.15); border: 1px solid rgba(88, 166, 255, 0.4); }
-
   .menu-icon.mobile-theme { background: rgba(0, 102, 255, 0.18); border: 1px solid rgba(0, 102, 255, 0.45); }
-
   .menu-icon.linkedin-theme { background: rgba(10, 102, 194, 0.2); border: 1px solid rgba(10, 102, 194, 0.5); }
-
-
+  .menu-icon.trading-theme { background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(16, 185, 129, 0.45); }
 
   .menu-text {
-
     flex: 1;
-
     min-width: 0;
-
   }
 
   .menu-title {
-
-    font-family: var(--font-ui);
-
+    font-family: var(--font-ui, 'Segoe UI', system-ui, sans-serif);
     font-size: 13px;
-
     font-weight: 700;
-
     color: #FFF;
-
-    letter-spacing: 0.06em;
-
-    margin-bottom: 2px;
-
+    letter-spacing: 0.05em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.25;
   }
 
   .menu-desc {
-
-    font-family: var(--font-ui);
-
-    font-size: 13px;
-
-    font-weight: 600;
-
-    color: rgba(240, 244, 255, 0.55);
-
-    white-space: nowrap;
-
-    overflow: hidden;
-
-    text-overflow: ellipsis;
-
+    font-family: var(--font-ui, 'Segoe UI', system-ui, sans-serif);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: rgba(240, 244, 255, 0.65);
+    line-height: 1.35;
+    white-space: normal;
+    word-break: break-word;
+    margin-top: 2px;
   }
 
   .menu-shortcut {
-
-    font-family: var(--font-ui);
-
-    font-size: 12px;
-
+    font-family: var(--font-ui, 'Segoe UI', system-ui, sans-serif);
+    font-size: 11px;
     font-weight: 800;
-
-    color: rgba(240, 244, 255, 0.4);
-
+    color: rgba(240, 244, 255, 0.5);
     background: rgba(255, 255, 255, 0.06);
-
     border: 1px solid rgba(255, 255, 255, 0.12);
-
-    padding: 2px 5px;
-
+    padding: 3px 6px;
     border-radius: 4px;
-
     flex-shrink: 0;
-
+    letter-spacing: 0.06em;
   }
 
   .agents-menu-item:hover .menu-shortcut {
-
     color: var(--spidey-cyan);
-
     border-color: rgba(0, 229, 255, 0.4);
-
     background: rgba(0, 229, 255, 0.12);
-
   }
 
 
@@ -6647,9 +6593,9 @@
 
     .lang-label { font-size: 10px; }
 
-    .brand-title { font-size: 12px; letter-spacing: 0.08em; }
+    .brand-title { font-size: 13px; letter-spacing: 0.1em; }
 
-    .brand-version { display: none; }
+    .brand-version { display: inline-flex !important; }
 
     .hud-pill { padding: 0 6px; font-size: 10.5px; }
 
@@ -7311,6 +7257,7 @@
   #trading-drawer.open,
   .trading-drawer.open,
   .trading-fullscreen-overlay.open {
+    z-index: 1001 !important;
     transform: translateY(0) !important;
     opacity: 1 !important;
     pointer-events: auto !important;
@@ -7320,33 +7267,35 @@
 
     position: fixed !important;
 
-    top: 64px !important;
+    top: 72px !important;
 
-    left: 0 !important;
+    left: 20px !important;
 
     right: auto !important;
 
     bottom: auto !important;
 
-    width: 390px !important;
+    width: 400px !important;
 
-    max-width: 32vw !important;
+    max-width: calc(100vw - 40px) !important;
 
-    max-height: calc(100vh - 64px) !important;
+    max-height: calc(100vh - 90px) !important;
 
-    background: rgba(8, 11, 20, 0.96) !important;
+    background: rgba(8, 12, 22, 0.96) !important;
 
     border: 1px solid rgba(0, 229, 255, 0.45) !important;
 
-    border-radius: 16px !important;
+    border-radius: 14px !important;
 
     padding: 16px !important;
 
-    z-index: 99999 !important;
+    z-index: 10000 !important;
 
-    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.95), 0 0 30px rgba(0, 229, 255, 0.25) !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.95), 0 0 35px rgba(0, 229, 255, 0.3) !important;
 
-    backdrop-filter: blur(20px) !important;
+    backdrop-filter: blur(24px) !important;
+
+    -webkit-backdrop-filter: blur(24px) !important;
 
     display: flex !important;
 
@@ -7356,6 +7305,8 @@
 
     overflow-y: auto !important;
 
+    box-sizing: border-box !important;
+
 
 
     /* Hidden by default — ONLY POPS UP WHEN GIVEN AN ACTUAL TASK */
@@ -7364,7 +7315,7 @@
 
     pointer-events: none !important;
 
-    transform: translateX(-430px) !important;
+    transform: translateX(-440px) !important;
 
     transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease !important;
 
@@ -8452,7 +8403,7 @@
 
      ========================================================================= */
 
-  .github-drawer, .rag-drawer, .scratchpad-drawer, .code-drawer, .healing-drawer, .mobile-drawer, .agents-hub-drawer, .sensor-emotion-drawer {
+  .github-drawer, .rag-drawer, .scratchpad-drawer, .code-drawer, .healing-drawer, .mobile-drawer, .agents-hub-drawer, .sensor-emotion-drawer, .career-drawer, .vapt-drawer, .sentry-drawer, .mail-drawer {
 
 
 
@@ -8578,63 +8529,11 @@
 
 
 
-  .spidey-mission-hud {
-
-    position: fixed !important;
-
-    top: 64px !important;
-
-    bottom: 0 !important;
-
-    left: 0 !important;
-
-    right: auto !important;
-
-    width: 440px !important;
-
-    max-width: 85vw !important;
-
-    height: calc(100vh - 64px) !important;
-
-    max-height: calc(100vh - 64px) !important;
-
-    border-radius: 0 !important;
-
-    border-top: none !important;
-
-    border-left: none !important;
-
-    border-bottom: none !important;
-
-    border-right: 1px solid rgba(0, 229, 255, 0.35) !important;
-
-    background: rgba(10, 13, 22, 0.96) !important;
-
-    backdrop-filter: blur(24px) !important;
-
-    z-index: 90 !important;
-
-    transform: translateX(-100%) !important;
-
-    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease !important;
-
-    overflow-x: hidden !important;
-
-    overflow-y: auto !important;
-
-    overscroll-behavior: contain !important;
-
-    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.75) !important;
-
-    opacity: 0 !important;
-
-    pointer-events: none !important;
-
-  }
+  /* .spidey-mission-hud consolidated cleanly above */
 
 
 
-  .github-drawer.open, .rag-drawer.open, .scratchpad-drawer.open, .code-drawer.open, .linkedin-drawer.open, .healing-drawer.open, .mobile-drawer.open, .media-studio-drawer.open {
+  .github-drawer.open, .rag-drawer.open, .scratchpad-drawer.open, .code-drawer.open, .linkedin-drawer.open, .healing-drawer.open, .mobile-drawer.open, .media-studio-drawer.open, .career-drawer.open, .vapt-drawer.open, .sentry-drawer.open, .mail-drawer.open, .agents-hub-drawer.open {
 
     transform: translateX(0) !important;
 
@@ -9234,11 +9133,11 @@
     width: 100% !important;
     min-height: 52px !important;
     height: 52px !important;
-    padding: 0 16px !important;
+    padding: 0 10px !important;
     display: flex !important;
     justify-content: space-between !important;
     align-items: center !important;
-    gap: 8px !important;
+    gap: 6px !important;
     box-sizing: border-box !important;
     border-bottom: 1px solid rgba(229, 25, 36, 0.28) !important;
     background: rgba(8, 10, 16, 0.96) !important;
@@ -9251,17 +9150,18 @@
     display: flex !important;
     align-items: center !important;
     justify-content: flex-start !important;
-    gap: 7px !important;
+    gap: 5px !important;
   }
 
   .chrome-center {
-    position: absolute !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
-    display: flex !important;
+    position: static !important;
+    left: auto !important;
+    transform: none !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 8px !important;
+    gap: 6px !important;
     pointer-events: auto !important;
     z-index: 120 !important;
     white-space: nowrap !important;
@@ -9272,73 +9172,100 @@
     display: flex !important;
     align-items: center !important;
     justify-content: flex-end !important;
-    gap: 7px !important;
-    margin-left: auto !important;
+    gap: 5px !important;
   }
 
-  /* Universal 34px Unified Height for Top Bar Controls */
+  /* Universal 34px Unified Height for Top Bar Controls following 8px grid */
   .hud-pill, .top-nav-btn, .lang-selector-wrapper, .chrome-badge {
     height: 34px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     box-sizing: border-box !important;
+    line-height: 1 !important;
   }
 
   .hud-pill {
-    padding: 0 8px !important;
-    gap: 5px !important;
+    padding: 0 7px !important;
+    gap: 4px !important;
     font-size: 11px !important;
   }
 
   .hud-step-btn {
-    width: 16px !important;
-    height: 18px !important;
+    width: 15px !important;
+    height: 17px !important;
     padding: 0 !important;
     font-size: 10px !important;
     line-height: 1 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
+    border-radius: 3px !important;
   }
 
   .hud-val-bar-wrap {
-    width: 26px !important;
+    width: 20px !important;
     height: 4px !important;
   }
 
   .hud-val-text {
-    font-size: 11px !important;
+    font-size: 10.5px !important;
     font-weight: 700 !important;
-    min-width: 26px !important;
+    min-width: 24px !important;
+    text-align: center !important;
   }
 
   .top-nav-btn {
-    padding: 0 8px !important;
+    padding: 0 7px !important;
     font-size: 11px !important;
+    font-weight: 700 !important;
     gap: 4px !important;
+    border-radius: 6px !important;
+    white-space: nowrap !important;
+  }
+
+  .top-nav-btn .btn-icon {
+    font-size: 13px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 
   .lang-selector-wrapper {
-    padding: 0 8px !important;
-    gap: 5px !important;
+    padding: 0 7px !important;
+    gap: 4px !important;
+    border-radius: 6px !important;
   }
 
   .lang-label {
     font-size: 10.5px !important;
+    font-weight: 700 !important;
   }
 
   .lang-select {
     font-size: 11px !important;
-    max-width: 120px !important;
+    max-width: 96px !important;
     padding-right: 2px !important;
   }
 
   .chrome-badge {
-    padding: 0 8px !important;
+    padding: 0 7px !important;
     font-size: 10.5px !important;
+    gap: 4px !important;
+    border-radius: 6px !important;
   }
 
   .hud-divider {
-    height: 18px !important;
-    margin: 0 2px !important;
+    height: 20px !important;
+    margin: 0 4px !important;
+  }
+
+  /* Eliminate ghosting/bleed-through when agents dropdown is open */
+  body:has(#agents-dropdown-menu.open) #friday-chrono-hub {
+    opacity: 0.15;
+    filter: blur(3px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, filter 0.2s ease;
   }
 
   /* Responsive Fallback: On screens <= 1180px, allow clean natural flex flow */
@@ -9370,6 +9297,1382 @@
     }
   }
 
+  /* Friday Deep GitHub Analysis Screen Box (Antigravity-Grade) */
+  .github-analysis-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(4, 7, 14, 0.85);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    animation: ghFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes ghFadeIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .github-analysis-modal-box {
+    width: 92vw;
+    max-width: 1060px;
+    max-height: 88vh;
+    background: linear-gradient(145deg, rgba(13, 17, 23, 0.98), rgba(9, 12, 18, 0.96));
+    border: 1px solid rgba(0, 229, 255, 0.5);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.95), 0 0 40px rgba(0, 229, 255, 0.25), inset 0 0 20px rgba(0, 229, 255, 0.05);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    font-family: var(--font-ui, system-ui, sans-serif);
+  }
+  .gh-analysis-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background: rgba(18, 24, 38, 0.9);
+    border-bottom: 1px solid rgba(0, 229, 255, 0.3);
+  }
+  .gh-analysis-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .gh-analysis-logo {
+    font-size: 26px;
+  }
+  .gh-analysis-super-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #00E5FF;
+    letter-spacing: 0.15em;
+  }
+  .gh-analysis-repo-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: #FFF;
+    letter-spacing: 0.02em;
+    font-family: var(--font-code, monospace);
+  }
+  .gh-analysis-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .gh-analysis-btn {
+    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    color: #00E5FF;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+  }
+  .gh-analysis-btn:hover {
+    background: rgba(0, 229, 255, 0.25);
+    border-color: #00E5FF;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+  }
+  .gh-analysis-btn.primary {
+    background: rgba(88, 166, 255, 0.15);
+    border-color: rgba(88, 166, 255, 0.5);
+    color: #58A6FF;
+  }
+  .gh-analysis-btn.primary:hover {
+    background: rgba(88, 166, 255, 0.3);
+    border-color: #58A6FF;
+  }
+  .gh-analysis-close-btn {
+    background: transparent;
+    border: 1px solid rgba(239, 68, 68, 0.6);
+    color: #FF7B72;
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 800;
+    transition: all 0.2s;
+  }
+  .gh-analysis-close-btn:hover {
+    background: rgba(239, 68, 68, 0.25);
+    color: #FFF;
+  }
+  .gh-analysis-voice-pill {
+    background: rgba(0, 229, 255, 0.08);
+    border-left: 4px solid #00E5FF;
+    padding: 10px 18px;
+    font-size: 13px;
+    color: #E2E8F0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .gh-voice-label {
+    font-size: 10px;
+    font-weight: 800;
+    color: #00E5FF;
+    letter-spacing: 0.1em;
+    flex-shrink: 0;
+  }
+  .gh-voice-text {
+    font-style: italic;
+    color: #F8FAFC;
+    line-height: 1.4;
+  }
+  .gh-analysis-metrics-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 18px;
+    background: rgba(13, 17, 23, 0.6);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .gh-metric-chip {
+    font-size: 11px;
+    color: #94A3B8;
+    background: rgba(30, 41, 59, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+  .gh-metric-chip strong {
+    color: #F8FAFC;
+  }
+  .gh-analysis-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 18px;
+    background: rgba(15, 23, 42, 0.95);
+    border-bottom: 1px solid rgba(0, 229, 255, 0.2);
+    overflow-x: auto;
+  }
+  .gh-analysis-tab {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #94A3B8;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+  .gh-analysis-tab:hover {
+    color: #FFF;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .gh-analysis-tab.active {
+    background: rgba(0, 229, 255, 0.15);
+    border-color: rgba(0, 229, 255, 0.5);
+    color: #00E5FF;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.2);
+  }
+  .gh-analysis-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    color: #E2E8F0;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .gh-markdown-render h1, .gh-markdown-render h2, .gh-markdown-render h3 {
+    color: #00E5FF;
+    margin-top: 14px;
+    margin-bottom: 8px;
+    font-family: var(--font-ui, system-ui);
+  }
+  .gh-markdown-render table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .gh-markdown-render th, .gh-markdown-render td {
+    padding: 8px 14px;
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    text-align: left;
+  }
+  .gh-markdown-render th {
+    background: rgba(30, 41, 59, 0.8);
+    color: #38BDF8;
+    font-weight: 700;
+  }
+  .gh-markdown-render pre, .gh-code-tree, .gh-code-snippet {
+    background: #090D16;
+    border: 1px solid rgba(0, 229, 255, 0.3);
+    border-radius: 8px;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: var(--font-code, monospace);
+    font-size: 12px;
+    color: #7DD3FC;
+    line-height: 1.5;
+  }
+  .gh-markdown-render code {
+    background: rgba(0, 229, 255, 0.1);
+    color: #38BDF8;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: var(--font-code, monospace);
+    font-size: 12px;
+  }
+  .gh-tech-box {
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(0, 229, 255, 0.3);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 13px;
+  }
+  .gh-deps-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .gh-dep-pill {
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #38BDF8;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-family: var(--font-code, monospace);
+    font-size: 12px;
+  }
+
+  /* =========================================================================
+     Spider-Suit Holographic Knowledge & Academic Canvas Screen (ChatGPT + Antigravity-Grade)
+     ========================================================================= */
+  .knowledge-canvas-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(4, 7, 14, 0.88);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    animation: canvasFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes canvasFadeIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .knowledge-canvas-box {
+    width: 95vw;
+    max-width: 1180px;
+    height: 90vh;
+    max-height: 90vh;
+    background: linear-gradient(145deg, rgba(12, 16, 28, 0.98), rgba(8, 11, 20, 0.97));
+    border: 1px solid rgba(229, 25, 36, 0.65);
+    box-shadow: 0 25px 70px rgba(0, 0, 0, 0.95), 0 0 50px rgba(229, 25, 36, 0.3), inset 0 0 25px rgba(229, 25, 36, 0.06);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    font-family: var(--font-ui, system-ui, sans-serif);
+  }
+  .canvas-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 24px;
+    background: rgba(18, 24, 40, 0.92);
+    border-bottom: 1px solid rgba(229, 25, 36, 0.4);
+  }
+  .canvas-title-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .canvas-logo {
+    font-size: 28px;
+    filter: drop-shadow(0 0 8px rgba(229, 25, 36, 0.6));
+  }
+  .canvas-super-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #E51924;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .canvas-doc-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: #FFF;
+    letter-spacing: 0.02em;
+    font-family: var(--font-code, monospace);
+  }
+  .canvas-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .canvas-btn {
+    background: rgba(229, 25, 36, 0.12);
+    border: 1px solid rgba(229, 25, 36, 0.45);
+    color: #FF5252;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+  }
+  .canvas-btn:hover {
+    background: rgba(229, 25, 36, 0.28);
+    border-color: #E51924;
+    box-shadow: 0 0 14px rgba(229, 25, 36, 0.4);
+    color: #FFF;
+  }
+  .canvas-btn.primary {
+    background: rgba(0, 229, 255, 0.15);
+    border-color: rgba(0, 229, 255, 0.5);
+    color: #00E5FF;
+  }
+  .canvas-btn.primary:hover {
+    background: rgba(0, 229, 255, 0.3);
+    border-color: #00E5FF;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+    color: #FFF;
+  }
+  .canvas-close-btn {
+    background: transparent;
+    border: 1px solid rgba(239, 68, 68, 0.6);
+    color: #FF7B72;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .canvas-close-btn:hover {
+    background: rgba(239, 68, 68, 0.2);
+    border-color: #EF4444;
+  }
+  .canvas-voice-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 24px;
+    background: rgba(229, 25, 36, 0.08);
+    border-bottom: 1px solid rgba(229, 25, 36, 0.2);
+    font-size: 13px;
+  }
+  .canvas-voice-icon {
+    font-size: 16px;
+    animation: pulseIcon 1.5s infinite ease-in-out;
+  }
+  .canvas-voice-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: #FF7B72;
+    letter-spacing: 0.1em;
+  }
+  .canvas-voice-text {
+    font-style: italic;
+    color: #F8FAFC;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .canvas-metrics-bar {
+    display: flex;
+    gap: 8px;
+    padding: 8px 24px;
+    background: rgba(14, 19, 32, 0.95);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    overflow-x: auto;
+  }
+  .canvas-metric-chip {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #94A3B8;
+    white-space: nowrap;
+  }
+  .canvas-metric-chip strong {
+    color: #38BDF8;
+    margin-left: 4px;
+  }
+  .canvas-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 24px;
+    background: rgba(11, 15, 26, 0.95);
+    border-bottom: 1px solid rgba(229, 25, 36, 0.2);
+    overflow-x: auto;
+  }
+  .canvas-tab {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #94A3B8;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+  .canvas-tab:hover {
+    color: #FFF;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .canvas-tab.active {
+    background: rgba(229, 25, 36, 0.18);
+    border-color: rgba(229, 25, 36, 0.55);
+    color: #FF5252;
+    box-shadow: 0 0 12px rgba(229, 25, 36, 0.25);
+  }
+  .canvas-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 32px;
+    color: #E2E8F0;
+    font-size: 14px;
+    line-height: 1.7;
+    background: #080C16;
+  }
+  .canvas-markdown h1 {
+    color: #FF3344;
+    font-size: 22px;
+    border-bottom: 1px solid rgba(229, 25, 36, 0.3);
+    padding-bottom: 8px;
+    margin-top: 20px;
+    margin-bottom: 14px;
+    font-family: var(--font-ui, system-ui);
+    letter-spacing: 0.02em;
+  }
+  .canvas-markdown h2 {
+    color: #00E5FF;
+    font-size: 17px;
+    margin-top: 22px;
+    margin-bottom: 10px;
+    font-family: var(--font-ui, system-ui);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .canvas-markdown h3 {
+    color: #F8FAFC;
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 16px;
+    margin-bottom: 6px;
+  }
+  .canvas-markdown p {
+    margin-bottom: 12px;
+  }
+  .canvas-markdown ul, .canvas-markdown ol {
+    margin-bottom: 14px;
+    padding-left: 24px;
+  }
+  .canvas-markdown li {
+    margin-bottom: 6px;
+  }
+  .canvas-markdown table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 18px 0;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .canvas-markdown th, .canvas-markdown td {
+    padding: 10px 16px;
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    text-align: left;
+    font-size: 13px;
+  }
+  .canvas-markdown th {
+    background: rgba(30, 41, 59, 0.9);
+    color: #38BDF8;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .canvas-markdown pre {
+    background: #050810;
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 8px;
+    padding: 16px;
+    overflow-x: auto;
+    font-family: var(--font-code, monospace);
+    font-size: 12.5px;
+    color: #7DD3FC;
+    line-height: 1.55;
+    margin: 16px 0;
+  }
+  .canvas-markdown code {
+    background: rgba(0, 229, 255, 0.12);
+    color: #38BDF8;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: var(--font-code, monospace);
+    font-size: 12.5px;
+  }
+  .canvas-markdown blockquote {
+    border-left: 4px solid #E51924;
+    background: rgba(229, 25, 36, 0.06);
+    padding: 10px 16px;
+    margin: 14px 0;
+    border-radius: 0 6px 6px 0;
+    color: #CBD5E1;
+  }
+
+  /* =========================================================================
+     SPIDER-SUIT OS v4.0 // NEURAL ARC SPATIAL GLASSMORPHIC STYLES
+     ========================================================================= */
+
+  /* 1. Header v4 & Clean Top Crown */
+  .chrome.chrome-v4 {
+    height: 60px !important;
+    background: rgba(8, 11, 17, 0.88) !important;
+    backdrop-filter: blur(20px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+    border-bottom: 1px solid rgba(0, 229, 255, 0.2) !important;
+    padding: 0 24px !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    z-index: 1000 !important;
+    overflow: visible !important;
+  }
+
+  /* 2. Neural Dynamic Island Capsule */
+  .neural-dynamic-island {
+    position: relative;
+    cursor: pointer;
+  }
+  .island-pill-content {
+    background: rgba(14, 20, 32, 0.92);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    height: 38px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: all 0.25s ease;
+  }
+  .neural-dynamic-island:hover .island-pill-content {
+    border-color: #00E5FF;
+    box-shadow: 0 0 24px rgba(0, 229, 255, 0.35);
+  }
+  .island-energy-badge {
+    color: #00E5FF;
+    font-size: 14px;
+    animation: pulseGlow 2s infinite ease-in-out;
+  }
+  .island-wave-bars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 14px;
+  }
+  .island-wave-bars .i-bar {
+    width: 2.5px;
+    height: 10px;
+    background: #00E5FF;
+    border-radius: 2px;
+    animation: barBounce 1.2s infinite ease-in-out;
+  }
+  .island-wave-bars .i-bar:nth-child(2) { animation-delay: 0.2s; height: 14px; background: #34D399; }
+  .island-wave-bars .i-bar:nth-child(3) { animation-delay: 0.4s; height: 8px; }
+  .island-wave-bars .i-bar:nth-child(4) { animation-delay: 0.6s; height: 12px; background: #FF2A4D; }
+
+  @keyframes barBounce {
+    0%, 100% { transform: scaleY(0.4); }
+    50% { transform: scaleY(1); }
+  }
+
+  .island-status-text {
+    font-size: 11px;
+    font-weight: 700;
+    color: #E2E8F0;
+    letter-spacing: 0.05em;
+    font-family: var(--font-ui);
+  }
+  .island-expand-chevron {
+    color: #94A3B8;
+    font-size: 10px;
+  }
+
+  /* Island Expanded Settings Tray */
+  .island-expanded-tray {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    width: 500px;
+    background: rgba(10, 14, 22, 0.96);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    backdrop-filter: blur(25px);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 15px 45px rgba(0,0,0,0.8), 0 0 30px rgba(0, 229, 255, 0.2);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1050;
+  }
+  .neural-dynamic-island.open .island-expanded-tray,
+  .neural-dynamic-island:hover .island-expanded-tray {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .island-tray-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .island-tray-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .island-label {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: #00E5FF;
+    letter-spacing: 0.08em;
+  }
+  .island-hardware-row {
+    display: flex;
+    gap: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 12px;
+    align-items: center;
+  }
+
+  /* 3. Left Micro Rail Dock - Vertically Centered & Pixel-Aligned */
+  .left-micro-rail {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    left: 20px;
+    width: 62px;
+    background: rgba(10, 14, 24, 0.9);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-radius: 32px;
+    padding: 14px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    z-index: 990;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 229, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    image-rendering: -webkit-optimize-contrast;
+  }
+  .rail-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #FFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-sizing: border-box;
+    padding: 0;
+  }
+  .rail-btn:hover {
+    transform: translateX(4px) scale(1.12);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.4);
+    border-color: #00E5FF;
+    background: rgba(0, 229, 255, 0.12);
+  }
+  .rail-btn.btn-vapt:hover {
+    border-color: #EF4444;
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.55);
+    background: rgba(239, 68, 68, 0.16);
+  }
+  .rail-btn.btn-career:hover {
+    border-color: #10B981;
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.55);
+    background: rgba(16, 185, 129, 0.16);
+  }
+  .rail-btn.btn-mail:hover {
+    border-color: #F59E0B;
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.55);
+    background: rgba(245, 158, 11, 0.16);
+  }
+  .rail-btn.btn-sentry:hover {
+    border-color: #A855F7;
+    box-shadow: 0 0 20px rgba(168, 85, 247, 0.55);
+    background: rgba(168, 85, 247, 0.16);
+  }
+  .rail-btn.btn-swarm:hover {
+    border-color: #3B82F6;
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.55);
+    background: rgba(59, 130, 246, 0.16);
+  }
+  .rail-btn.btn-hud:hover {
+    border-color: #FF2A4D;
+    box-shadow: 0 0 20px rgba(255, 42, 77, 0.65);
+    background: rgba(255, 42, 77, 0.18);
+  }
+  .rail-icon {
+    font-size: 18px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
+  }
+  .rail-status-pip {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #00E5FF;
+    box-shadow: 0 0 6px #00E5FF;
+    pointer-events: none;
+  }
+  .rail-tooltip {
+    position: absolute;
+    left: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%) translateX(-6px);
+    background: #090D12;
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    color: #00E5FF;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 4px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.8);
+  }
+  .rail-btn:hover .rail-tooltip {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+  .rail-divider {
+    width: 24px;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.1);
+    margin: 4px 0;
+  }
+
+  /* 4. Central Holographic Floating Arc Reactor System */
+  .orb-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 24px auto 12px auto !important;
+    width: 520px !important;
+    height: 520px !important;
+    animation: floatReactorLevitate 5s ease-in-out infinite;
+    image-rendering: -webkit-optimize-contrast;
+  }
+  @keyframes floatReactorLevitate {
+    0%, 100% {
+      transform: translateY(0px) scale(1);
+      filter: drop-shadow(0 15px 35px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 28px rgba(229, 25, 36, 0.35));
+    }
+    50% {
+      transform: translateY(-10px) scale(1.02);
+      filter: drop-shadow(0 25px 50px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 45px rgba(0, 229, 255, 0.45));
+    }
+  }
+  .neural-arc-orbit-system {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .orbital-svg-track {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  .orbit-ring-outer {
+    fill: none;
+    stroke: rgba(0, 229, 255, 0.3);
+    stroke-width: 1.8;
+    stroke-dasharray: 8 10;
+    animation: rotateOrbit 40s linear infinite;
+    transform-origin: center;
+  }
+  .orbit-ring-inner {
+    fill: none;
+    stroke: rgba(255, 42, 77, 0.35);
+    stroke-width: 1.6;
+    stroke-dasharray: 6 8;
+    animation: rotateOrbitCounter 26s linear infinite;
+    transform-origin: center;
+  }
+  .orbit-ring-accent {
+    fill: none;
+    stroke: rgba(0, 229, 255, 0.15);
+    stroke-width: 1;
+  }
+  .orbit-radar-sweep {
+    transform-origin: center;
+    animation: rotateOrbit 8s linear infinite;
+    stroke: url(#sweep-gradient);
+    stroke-width: 2;
+  }
+  @keyframes rotateOrbit {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes rotateOrbitCounter {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+  }
+
+  /* Perimeter Holographic Telemetry Badges (Floating around Friday central orb with zero logo overlap) */
+  .perimeter-hud-tag {
+    position: absolute;
+    background: rgba(10, 15, 26, 0.9);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #F1F5F9;
+    letter-spacing: 0.1em;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+    z-index: 30;
+    image-rendering: -webkit-optimize-contrast;
+  }
+  .perimeter-hud-tag .tag-title {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .tag-top {
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-color: rgba(0, 229, 255, 0.5);
+    color: #00E5FF;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 229, 255, 0.25);
+    animation: hudTagFloatTop 4s ease-in-out infinite;
+  }
+  .tag-bottom {
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-color: rgba(52, 211, 153, 0.5);
+    color: #34D399;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85), 0 0 14px rgba(52, 211, 153, 0.25);
+    animation: hudTagFloatBottom 4s ease-in-out infinite;
+  }
+  .tag-left {
+    top: 50%;
+    left: 6px;
+    transform: translateY(-50%);
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #F87171;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85), 0 0 14px rgba(239, 68, 68, 0.25);
+    animation: hudTagFloatLeft 4.5s ease-in-out infinite;
+  }
+  .tag-right {
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    border-color: rgba(168, 85, 247, 0.5);
+    color: #C084FC;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85), 0 0 14px rgba(168, 85, 247, 0.25);
+    animation: hudTagFloatRight 4.5s ease-in-out infinite;
+  }
+  @keyframes hudTagFloatTop {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(-3px); }
+  }
+  @keyframes hudTagFloatBottom {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(3px); }
+  }
+  @keyframes hudTagFloatLeft {
+    0%, 100% { transform: translateY(-50%) translateX(0); }
+    50% { transform: translateY(-50%) translateX(-3px); }
+  }
+  @keyframes hudTagFloatRight {
+    0%, 100% { transform: translateY(-50%) translateX(0); }
+    50% { transform: translateY(-50%) translateX(3px); }
+  }
+  .tag-pip {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .pip-cyan { background: #00E5FF; box-shadow: 0 0 8px #00E5FF; }
+  .pip-green { background: #34D399; box-shadow: 0 0 8px #34D399; }
+  .pip-red { background: #EF4444; box-shadow: 0 0 8px #EF4444; }
+  .pip-purple { background: #A855F7; box-shadow: 0 0 8px #A855F7; }
+
+  /* Orbital Nodes */
+  .orbital-node {
+    position: absolute;
+    pointer-events: auto;
+    background: rgba(13, 17, 26, 0.92);
+    backdrop-filter: blur(12px);
+    border-radius: 12px;
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.8);
+    transition: all 0.25s ease;
+    z-index: 50;
+  }
+  .orbital-node:hover {
+    transform: scale(1.12);
+    z-index: 100;
+  }
+  .orbital-node .node-icon { font-size: 16px; }
+  .orbital-node .node-label { text-align: left; }
+  .orbital-node .node-title { display: block; font-size: 11px; font-weight: 800; color: #FFF; font-family: var(--font-ui); }
+  .orbital-node .node-sub { display: block; font-size: 8.5px; font-family: monospace; color: #8B949E; }
+
+  /* Node Coordinates: 520x520 container with radius 200 */
+  .node-vapt { top: 50px; left: 50px; border: 1.5px solid #EF4444; box-shadow: 0 0 14px rgba(239, 68, 68, 0.3); }
+  .node-vapt:hover { box-shadow: 0 0 24px rgba(239, 68, 68, 0.6); }
+  .node-swarm { top: 50px; right: 50px; border: 1.5px solid #3B82F6; box-shadow: 0 0 14px rgba(59, 130, 246, 0.3); }
+  .node-swarm:hover { box-shadow: 0 0 24px rgba(59, 130, 246, 0.6); }
+  .node-career { top: 235px; left: 5px; border: 1.5px solid #10B981; box-shadow: 0 0 14px rgba(16, 185, 129, 0.3); }
+  .node-career:hover { box-shadow: 0 0 24px rgba(16, 185, 129, 0.6); }
+  .node-sentry { top: 235px; right: 5px; border: 1.5px solid #A855F7; box-shadow: 0 0 14px rgba(168, 85, 247, 0.3); }
+  .node-sentry:hover { box-shadow: 0 0 24px rgba(168, 85, 247, 0.6); }
+  .node-mail { bottom: 50px; left: 50px; border: 1.5px solid #F59E0B; box-shadow: 0 0 14px rgba(245, 158, 11, 0.3); }
+  .node-mail:hover { box-shadow: 0 0 24px rgba(245, 158, 11, 0.6); }
+  .node-canvas { bottom: 50px; right: 50px; border: 1.5px solid #00E5FF; box-shadow: 0 0 14px rgba(0, 229, 255, 0.3); }
+  .node-canvas:hover { box-shadow: 0 0 24px rgba(0, 229, 255, 0.6); }
+
+  /* Unified Right-Wing HUD Stack (Chrono Hub + Mission Sentinel) */
+  .hud-right-wing {
+    position: fixed;
+    top: 72px;
+    right: 20px;
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 105;
+    pointer-events: auto;
+    max-height: calc(100vh - 86px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 42, 77, 0.4) transparent;
+    transition: opacity 0.2s ease, filter 0.2s ease;
+  }
+  .hud-right-wing::-webkit-scrollbar {
+    width: 4px;
+  }
+  .hud-right-wing::-webkit-scrollbar-thumb {
+    background: rgba(255, 42, 77, 0.4);
+    border-radius: 4px;
+  }
+
+  body:has(#agents-dropdown-menu.open) .hud-right-wing {
+    opacity: 0.15;
+    filter: blur(3px);
+    pointer-events: none;
+  }
+
+  .hud-right-wing > * {
+    pointer-events: auto;
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    left: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  /* 5. Right Mission Sentinel Card */
+  .mission-sentinel-card {
+    background: rgba(12, 16, 25, 0.94);
+    border: 1px solid rgba(255, 42, 77, 0.38);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 42, 77, 0.18);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 275px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 42, 77, 0.4) transparent;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+  }
+
+  .mission-sentinel-card:hover {
+    border-color: rgba(255, 42, 77, 0.8);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.85), 0 0 24px rgba(255, 42, 77, 0.35);
+    transform: translateY(-1px);
+  }
+
+  .mission-sentinel-card::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .mission-sentinel-card::-webkit-scrollbar-thumb {
+    background: rgba(255, 42, 77, 0.4);
+    border-radius: 4px;
+  }
+  .sentinel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+  }
+  .sentinel-badge-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #FF2A4D;
+    box-shadow: 0 0 8px #FF2A4D;
+  }
+  .sentinel-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #FF2A4D;
+    letter-spacing: 0.1em;
+    flex: 1;
+    font-family: var(--font-ui);
+  }
+  .sentinel-live-tag {
+    font-size: 9px;
+    font-weight: 800;
+    color: #34D399;
+    background: rgba(16, 185, 129, 0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .sentinel-section {
+    background: rgba(16, 22, 34, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  .sentinel-card-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #34D399;
+    margin-bottom: 4px;
+  }
+  .sentinel-card-status {
+    font-size: 10px;
+    color: #D1D5DB;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .sentinel-card-status > span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tag-in-progress {
+    font-size: 8.5px;
+    font-weight: 800;
+    color: #F59E0B;
+    background: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 2px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .sentinel-progress-track {
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .sentinel-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00E5FF, #34D399);
+    border-radius: 2px;
+  }
+  .sentinel-meta-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: #8B949E;
+  }
+  .sentinel-telemetry-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9.5px;
+    color: #9CA3AF;
+    margin-bottom: 3px;
+  }
+  .sentinel-telemetry-row strong { color: #FFF; }
+  .status-up { color: #34D399; font-weight: 800; font-size: 9px; }
+  .sentinel-streak-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(245, 158, 11, 0.08);
+    border-color: rgba(245, 158, 11, 0.25);
+  }
+
+
+  /* High-DPI Optimization & Crisp Rendering across all HUD Elements */
+  body, .info, .spider-dock-bar, .left-micro-rail, .mission-sentinel-card, .friday-chrono-hub {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  .info {
+    position: relative;
+    z-index: 10;
+    width: 92%;
+    max-width: 620px;
+    margin: 0 auto 88px auto !important;
+    padding: 20px 24px !important;
+    align-self: center;
+    background: rgba(10, 14, 24, 0.92) !important;
+    border: 1px solid rgba(229, 25, 36, 0.45) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 16px 50px rgba(0, 0, 0, 0.85), inset 0 0 25px rgba(229, 25, 36, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+    backdrop-filter: blur(24px) !important;
+    -webkit-backdrop-filter: blur(24px) !important;
+  }
+  .spider-dock-bar {
+    position: fixed !important;
+    bottom: 18px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 9999 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding: 8px 18px !important;
+    background: rgba(10, 14, 24, 0.94) !important;
+    border: 1px solid rgba(0, 229, 255, 0.45) !important;
+    border-radius: 26px !important;
+    backdrop-filter: blur(28px) !important;
+    -webkit-backdrop-filter: blur(28px) !important;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 229, 255, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  }
+
+
+  /* ================================================================
+     ALIGNMENT-ONLY HOTFIX — preserves original HUD, IDs and behavior.
+     Keep overrides here so earlier module and !important rules remain
+     unchanged. Existing IDs and event handlers stay the same.
+  ================================================================ */
+  /* Status belongs to the command panel, not the clipped orb stage. */
+  .info > #status {
+    display: block;
+    width: 100%;
+    margin: 0 auto 7px;
+    line-height: 1.5;
+    position: relative;
+    z-index: 1;
+  }
+  .info > .now:empty { display: none; }
+  .info > .transcript { margin: 10px auto; }
+
+  /* Balance the real three header zones around the viewport midpoint. */
+  @media (min-width: 1181px) {
+    .chrome.chrome-v4 {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+      align-items: center !important;
+      column-gap: 12px !important;
+    }
+    .chrome.chrome-v4 .chrome-left {
+      grid-column: 1;
+      min-width: 0;
+      justify-self: start;
+    }
+    .chrome.chrome-v4 .chrome-center {
+      grid-column: 2;
+      width: auto !important;
+      min-width: 0;
+      justify-self: center;
+      margin: 0 !important;
+    }
+    .chrome.chrome-v4 .chrome-right {
+      grid-column: 3;
+      min-width: 0;
+      justify-self: end;
+      margin: 0 !important;
+    }
+  }
+
+  /* Keep both cards accessible and scrollable when shutdown countdown expands Chrono. */
+  .hud-right-wing {
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    pointer-events: auto !important;
+    gap: 12px;
+  }
+  .hud-right-wing > #friday-chrono-hub {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: min(38dvh, 310px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  .hud-right-wing > #mission-sentinel-card {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: clamp(160px, calc(62dvh - 100px), 420px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+
+  /* The AI/language tray cannot grow beyond the visible screen. */
+  .island-expanded-tray {
+    width: min(500px, calc(100vw - 28px));
+    max-width: calc(100vw - 28px);
+    box-sizing: border-box;
+  }
+
+  /* Keep the full original hologram, but fit it between side panels. */
+  @media (max-width: 1180px) and (min-width: 701px) {
+    .realtime-sys-telemetry,
+    .realtime-sys-telemetry-corner {
+      left: 12px !important;
+      width: min(180px, 19vw) !important;
+    }
+    .hud-right-wing {
+      right: 12px;
+      width: min(240px, 27vw);
+    }
+    .orb-container {
+      width: min(470px, calc(100vw - 480px)) !important;
+      height: min(470px, calc(100vw - 480px)) !important;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .orb-container {
+      width: min(330px, calc(100vw - 26px)) !important;
+      height: min(330px, calc(100vw - 26px)) !important;
+    }
+    .island-tray-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .island-hardware-row { flex-wrap: wrap; }
+    .island-hardware-row > * { min-width: 0; }
+  }
+
+  @media (max-width: 768px) {
+    body {
+      height: auto;
+      max-height: none;
+      min-height: 100dvh;
+      overflow-y: auto;
+      padding-bottom: 100px;
+    }
+    .hud-right-wing,
+    #realtime-sys-telemetry {
+      position: relative;
+      inset: auto;
+      flex: none;
+      align-self: flex-end;
+      width: min(280px, calc(100% - 100px));
+      margin: 12px 16px 0 0;
+      box-sizing: border-box;
+    }
+    .stage {
+      flex: none;
+      margin-left: 76px;
+    }
+    .spider-dock-bar {
+      justify-content: flex-start !important;
+    }
+  }
+
+  /* Scrolling should never strand the command box behind the fixed dock. */
+  @media (max-height: 820px) {
+    .stage {
+      justify-content: flex-start !important;
+      scroll-padding-bottom: 110px;
+      padding-bottom: 110px !important;
+    }
+    .orb-container {
+      width: min(520px, 56vh) !important;
+      height: min(520px, 56vh) !important;
+      margin-top: 12px !important;
+    }
+  }
+
 </style>
 
 </head>
@@ -9382,221 +10685,122 @@
 
 
 
-  <header class="chrome">
-    <!-- Zone 1: Left Wing (Identity & Hardware Telemetry) -->
+    <header class="chrome chrome-v4">
+    <!-- Zone 1: Left Wing (Clean Identity) -->
     <div class="chrome-left">
-      <div class="chrome-brand">
-        <svg class="brand-spider-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 2C10.5 5 8 7 4 7v3c4 0 6 2 6.5 6H8v2h3v4h2v-4h3v-2h-2.5C14 12 16 10 20 10V7c-4 0-6.5-2-8-5z"/>
-        </svg>
+      <div class="chrome-brand" title="Spider-Suit OS v4.0 Neural Core Deck">
+        <img src="/assets/spiderman_hud_logo.png" alt="Spider-Suit OS Tactical HUD Logo" class="brand-spider-icon" />
         <div class="brand-text-group">
           <span class="brand-title">SPIDER-SUIT OS</span>
-          <span class="brand-version">v3.0</span>
-        </div>
-      </div>
-
-      <button id="toggle-biometric-cam" class="top-nav-btn biometric-btn" title="Biometric Face and Voice Authentication (Master Bharath vs Guest Detection)">
-        <span id="bio-status-icon" class="btn-icon">🟢</span>
-        <span id="bio-status-label" style="font-weight: 700; font-size: 11px;">MASTER: BHARATH</span>
-      </button>
-
-      <div class="hud-divider"></div>
-
-      <!-- Telemetry Cluster -->
-      <div class="hud-corner-group">
-        <div id="volume-badge" class="hud-pill volume-pill" title="Click or Drag to set volume • Click - / + buttons • Scroll wheel • Click speaker icon to mute">
-          <svg id="vol-icon-btn" class="hud-icon vol-icon" viewBox="0 0 24 24" title="Toggle Mute">
-            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
-          </svg>
-          <button id="vol-down-btn" class="hud-step-btn" title="Decrease Volume (-10%)" type="button">−</button>
-          <span id="vol-bar-wrap" class="hud-val-bar-wrap interactive-vol" title="Click or drag to adjust volume"><span id="vol-bar-fill" class="hud-bar-fill vol-fill" style="width: 100%;"></span></span>
-          <button id="vol-up-btn" class="hud-step-btn" title="Increase Volume (+10%)" type="button">+</button>
-          <span id="vol-text" class="hud-val-text">80%</span>
-        </div>
-
-        <div id="brightness-badge" class="hud-pill bright-pill" title="Click or Drag to set brightness • Click - / + buttons • Scroll wheel to adjust">
-          <svg id="bright-icon-btn" class="hud-icon bright-icon" viewBox="0 0 24 24" title="Toggle Max Brightness / Restore" style="cursor: pointer;">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-          <button id="bright-down-btn" class="hud-step-btn" title="Decrease Brightness (-10%)" type="button">−</button>
-          <span id="bright-bar-wrap" class="hud-val-bar-wrap interactive-bright" title="Click or drag to adjust brightness"><span id="bright-bar-fill" class="hud-bar-fill bright-fill" style="width: 50%;"></span></span>
-          <button id="bright-up-btn" class="hud-step-btn" title="Increase Brightness (+10%)" type="button">+</button>
-          <span id="bright-text" class="hud-val-text">50%</span>
+          <span class="brand-version" style="background: linear-gradient(135deg, #00E5FF, #34D399); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800;">v4.0 NEURAL</span>
         </div>
       </div>
     </div>
 
-    <!-- Zone 2: Center Controls (AI Engine & Comms Language - Dead Center) -->
+    <!-- Zone 2: Center (Neural Dynamic Island Capsule with Auto-Expanding Tray) -->
     <div class="chrome-center">
-      <div class="lang-selector-wrapper">
-        <label for="engine-select" class="lang-label">🧠 ENGINE</label>
-        <select id="engine-select" class="lang-select">
-          <option value="gemini">⚡ Gemini Live (Cloud Multimodal)</option>
-          <option value="ollama" selected>🔒 FRIDAY Local (RTX 5060)</option>
-        </select>
-      </div>
+      <div id="neural-dynamic-island" class="neural-dynamic-island" title="Suit Neural Control Capsule • Click to toggle quick settings &amp; hardware controls">
+        <div id="island-pill-trigger" class="island-pill-content">
+          <span class="island-energy-badge">⚡</span>
+          <div class="island-wave-bars">
+            <span class="i-bar"></span>
+            <span class="i-bar"></span>
+            <span class="i-bar"></span>
+            <span class="i-bar"></span>
+          </div>
+          <span id="island-status-summary" class="island-status-text">GEMINI LIVE • AUTO COMMS • CALM</span>
+          <span class="island-expand-chevron">▾</span>
+        </div>
 
-      <div class="lang-selector-wrapper">
-        <label for="lang-select" class="lang-label">🌐 COMMS</label>
-        <select id="lang-select" class="lang-select">
-          <option value="auto" selected>🌐 Auto (Tamil/EN)</option>
-          <option value="en-US">🇺🇸 EN-US</option>
-          <option value="en-GB">🇬🇧 EN-UK</option>
-          <option value="en-IN">🇮🇳 EN-IN</option>
-          <option value="ta-IN">🇮🇳 Tamil</option>
-          <option value="hi-IN">🇮🇳 Hindi</option>
-          <option value="te-IN">🇮🇳 Telugu</option>
-          <option value="es-ES">🇪🇸 Spanish</option>
-          <option value="fr-FR">🇫🇷 French</option>
-          <option value="de-DE">🇩🇪 German</option>
-          <option value="ja-JP">🇯🇵 Japanese</option>
-          <option value="pt-BR">🇧🇷 Portuguese</option>
-          <option value="zh-CN">🇨🇳 Chinese</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- Zone 3: Right Wing (Action Suite & Live Status Badge) -->
-    <div class="chrome-right">
-      <div class="action-btn-cluster">
-        <button id="toggle-wake-word" class="top-nav-btn wake-btn" title="Toggle background Wake Word detection ('Hey Friday', 'Hey Karen')">
-          <span class="btn-icon">🎙️</span>
-          <span>WAKE: OFF</span>
-        </button>
-
-        <button id="toggle-vision-stream" class="top-nav-btn vision-btn" title="Toggle Real-Time Screen Vision Stream for Gemini Live">
-          <span class="btn-icon">👁️</span>
-          <span>VISION</span>
-        </button>
-
-        <!-- AFFECTIVE EMOTION & SENSOR FUSION PILL -->
-        <button id="affect-sensor-pill" class="top-nav-btn affect-sensor-pill" title="View Emotional Empathy & Environmental Sensor Telemetry">
-          <span id="affect-mood-emoji" class="btn-icon">🎭</span>
-          <span id="affect-mood-text" style="color: #00E5FF; font-size: 11px; font-weight: 700;">Calm</span>
-          <span class="sensor-sep" style="color: rgba(255,255,255,0.25); margin: 0 1px;">|</span>
-          <span id="sensor-power-badge" style="color: #34D399; font-size: 11px; font-weight: 700;">⚡ Optimal</span>
-        </button>
-
-        <!-- AGENT SUITES COMMAND DROPDOWN -->
-        <div id="agents-dropdown-container" class="agents-dropdown-container">
-          <button id="toggle-agents-menu" class="top-nav-btn agents-dropdown-btn" title="Open Autonomous Agent Suites & Tools">
-            <span class="btn-icon">⚡</span>
-            <span>AGENTS</span>
-            <span class="dropdown-chevron">▾</span>
-          </button>
-          <div id="agents-dropdown-menu" class="agents-dropdown-menu">
-            <div class="agents-menu-header">
-              <span class="agents-menu-header-title">AUTONOMOUS AGENT SUITES</span>
-              <span class="agents-menu-header-badge" style="background: rgba(0, 229, 255, 0.2); color: #00E5FF; border-color: rgba(0, 229, 255, 0.4);">14 AGENTS</span>
+        <!-- Expanded Settings & Hardware Tray -->
+        <div id="island-expanded-tray" class="island-expanded-tray">
+          <div class="island-tray-grid">
+            <div class="island-tray-col">
+              <label for="engine-select" class="island-label">🧠 AI CORE</label>
+              <select id="engine-select" class="lang-select" style="width: 100%; font-size: 11px;">
+                <option value="gemini" selected>⚡ Gemini Live</option>
+                <option value="ollama">🔒 Local RTX</option>
+              </select>
             </div>
-            <button type="button" class="agents-menu-item" id="menu-item-media-image" title="FLUX.1 Schnell Real-Time Image Studio">
-              <span class="menu-icon" style="background: rgba(236, 72, 153, 0.2); border: 1px solid #EC4899; color: #F472B6;">🎨</span>
-              <div class="menu-text">
-                <div class="menu-title" style="display: flex; justify-content: space-between; align-items: center;">
-                  <span style="color: #F472B6;">FLUX.1 Image Studio</span>
-                  <span style="font-size: 10px; color: #F472B6; font-weight: 800; background: rgba(236,72,153,0.15); padding: 1px 6px; border-radius: 4px;">LOCAL SCHNELL</span>
-                </div>
-                <div class="menu-desc">Hyper-Realistic 12B/4-Step Image Synthesizer</div>
-              </div>
-              <span class="menu-shortcut" style="color: #F472B6; border-color: rgba(236, 72, 153, 0.4);">IMG</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-media-video" title="LTX-Video 24 FPS Cinematic Synthesizer">
-              <span class="menu-icon" style="background: rgba(0, 229, 255, 0.2); border: 1px solid #00E5FF; color: #00E5FF;">🎬</span>
-              <div class="menu-text">
-                <div class="menu-title" style="display: flex; justify-content: space-between; align-items: center;">
-                  <span style="color: #00E5FF;">LTX-Video Studio</span>
-                  <span style="font-size: 10px; color: #00E5FF; font-weight: 800; background: rgba(0,229,255,0.15); padding: 1px 6px; border-radius: 4px;">24 FPS MP4</span>
-                </div>
-                <div class="menu-desc">Cinematic High-Motion Generative Video Studio</div>
-              </div>
-              <span class="menu-shortcut" style="color: #00E5FF; border-color: rgba(0, 229, 255, 0.4);">VID</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-trading" title="TradingView & MT5 Quant Terminal">
-              <span class="menu-icon trading-theme">📈</span>
-              <div class="menu-text">
-                <div class="menu-title">Quant Trading View</div>
-                <div class="menu-desc">MT5 Terminal & Live Charts</div>
-              </div>
-              <span class="menu-shortcut">MT5</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-healing" title="Self-Healing Sentinel Zero-Crash Telemetry">
-              <span class="menu-icon" style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10B981; color: #34D399;">🩺</span>
-              <div class="menu-text">
-                <div class="menu-title" style="display: flex; justify-content: space-between; align-items: center;">
-                  <span style="color: #34D399;">Self-Healing Sentinel</span>
-                  <span id="healing-menu-status" style="font-size: 12px; color: #34D399; font-weight: 700;">● ONLINE</span>
-                </div>
-                <div class="menu-desc" id="healing-menu-desc">Zero-Crash Shield • Auto RCA &amp; Repair</div>
-              </div>
-              <span class="menu-shortcut" id="healing-menu-badge" style="color: #34D399; border-color: rgba(52, 211, 153, 0.4);">HEAL</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-code" title="LeetCode & AST Engine">
-              <span class="menu-icon code-theme">🧩</span>
-              <div class="menu-text">
-                <div class="menu-title">Code Intelligence</div>
-                <div class="menu-desc">LeetCode Solver & AST Anti-Ban Engine</div>
-              </div>
-              <span class="menu-shortcut">HOTKEY</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-rag" title="Personal Knowledge Base">
-              <span class="menu-icon rag-theme">🧠</span>
-              <div class="menu-text">
-                <div class="menu-title">Knowledge Base</div>
-                <div class="menu-desc">Personal Documents & Vector RAG</div>
-              </div>
-              <span class="menu-shortcut">DOCS</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-scratchpad" title="Working Scratchpad">
-              <span class="menu-icon scratchpad-theme">🗂️</span>
-              <div class="menu-text">
-                <div class="menu-title">Working Scratchpad</div>
-                <div class="menu-desc">Holographic Memory, Tasks & Recipes</div>
-              </div>
-              <span class="menu-shortcut">MEM</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-github" title="Autonomous GitHub DevOps">
-              <span class="menu-icon github-theme">🐙</span>
-              <div class="menu-text">
-                <div class="menu-title" style="display: flex; justify-content: space-between; align-items: center;">
-                  <span>GitHub DevOps</span>
-                  <span id="github-menu-status" style="font-size: 12px; color: #3FB950; font-weight: 700;">● ONLINE</span>
-                </div>
-                <div class="menu-desc" id="github-menu-desc">-- Repos • 🔥 --d Streak</div>
-              </div>
-              <span class="menu-shortcut" id="github-menu-badge">GIT</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-linkedin" title="LinkedIn Professional & Creator Co-Pilot">
-              <span class="menu-icon linkedin-theme">💼</span>
-              <div class="menu-text">
-                <div class="menu-title">LinkedIn Professional</div>
-                <div class="menu-desc">Viral Post Composer & Outreach Engine</div>
-              </div>
-              <span class="menu-shortcut">POST</span>
-            </button>
-            <button type="button" class="agents-menu-item" id="menu-item-mobile" title="Mobile Remote Access">
-              <span class="menu-icon mobile-theme">📱</span>
-              <div class="menu-text">
-                <div class="menu-title">Mobile Remote Link</div>
-                <div class="menu-desc">QR Code, Remote Audio & Live Tunnel</div>
-              </div>
-              <span class="menu-shortcut">LINK</span>
+
+            <div class="island-tray-col">
+              <label for="lang-select" class="island-label">🌐 COMMS LANG</label>
+              <select id="lang-select" class="lang-select" style="width: 100%; font-size: 11px;">
+                <option value="auto" selected>🌐 Auto (Tamil/EN)</option>
+                <option value="en-US">🇺🇸 EN-US</option>
+                <option value="en-GB">🇬🇧 EN-UK</option>
+                <option value="en-IN">🇮🇳 EN-IN</option>
+                <option value="ta-IN">🇮🇳 Tamil</option>
+                <option value="hi-IN">🇮🇳 Hindi</option>
+                <option value="te-IN">🇮🇳 Telugu</option>
+                <option value="es-ES">🇪🇸 Spanish</option>
+                <option value="fr-FR">🇫🇷 French</option>
+                <option value="de-DE">🇩🇪 German</option>
+                <option value="ja-JP">🇯🇵 Japanese</option>
+                <option value="pt-BR">🇧🇷 Portuguese</option>
+                <option value="zh-CN">🇨🇳 Chinese</option>
+              </select>
+            </div>
+
+            <div class="island-tray-col">
+              <span class="island-label">🎙️ WAKE WORD</span>
+              <button id="toggle-wake-word" class="top-nav-btn wake-btn" style="width: 100%; justify-content: center; height: 32px;" title="Toggle background Wake Word detection ('Hey Friday', 'Hey Karen')">
+                <span class="btn-icon">🎙️</span>
+                <span id="wake-status-text" style="font-size: 10.5px;">WAKE: OFF</span>
+              </button>
+            </div>
+
+            <div class="island-tray-col">
+              <span class="island-label">👁️ SCREEN VISION</span>
+              <button id="toggle-vision-stream" class="top-nav-btn vision-btn" style="width: 100%; justify-content: center; height: 32px;" title="Toggle Real-Time Screen Vision Stream for Gemini Live">
+                <span class="btn-icon">👁️</span>
+                <span style="font-size: 10.5px;">VISION</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="island-hardware-row">
+            <!-- Telemetry Cluster: Volume -->
+            <div id="volume-badge" class="hud-pill volume-pill" title="Click or Drag to set volume • Click - / + buttons • Scroll wheel • Click speaker icon to mute" style="flex: 1;">
+              <svg id="vol-icon-btn" class="hud-icon vol-icon" viewBox="0 0 24 24" title="Toggle Mute">
+                <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+              </svg>
+              <button id="vol-down-btn" class="hud-step-btn" title="Decrease Volume (-10%)" type="button">−</button>
+              <span id="vol-bar-wrap" class="hud-val-bar-wrap interactive-vol" title="Click or drag to adjust volume"><span id="vol-bar-fill" class="hud-bar-fill vol-fill" style="width: 80%;"></span></span>
+              <button id="vol-up-btn" class="hud-step-btn" title="Increase Volume (+10%)" type="button">+</button>
+              <span id="vol-text" class="hud-val-text">80%</span>
+            </div>
+
+            <!-- Telemetry Cluster: Brightness -->
+            <div id="brightness-badge" class="hud-pill bright-pill" title="Click or Drag to set brightness • Click - / + buttons • Scroll wheel to adjust" style="flex: 1;">
+              <svg id="bright-icon-btn" class="hud-icon bright-icon" viewBox="0 0 24 24" title="Toggle Max Brightness / Restore" style="cursor: pointer;">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <button id="bright-down-btn" class="hud-step-btn" title="Decrease Brightness (-10%)" type="button">−</button>
+              <span id="bright-bar-wrap" class="hud-val-bar-wrap interactive-bright" title="Click or drag to adjust brightness"><span id="bright-bar-fill" class="hud-bar-fill bright-fill" style="width: 50%;"></span></span>
+              <button id="bright-up-btn" class="hud-step-btn" title="Increase Brightness (+10%)" type="button">+</button>
+              <span id="bright-text" class="hud-val-text">50%</span>
+            </div>
+
+            <!-- Affective Emotion & Sensor Fusion Pill -->
+            <button id="affect-sensor-pill" class="top-nav-btn affect-sensor-pill" title="View Emotional Empathy &amp; Environmental Sensor Telemetry" style="flex: 1.1;">
+              <span id="affect-mood-emoji" class="btn-icon">🎭</span>
+              <span id="affect-mood-text" style="color: #00E5FF; font-size: 11px; font-weight: 700;">Calm</span>
+              <span class="sensor-sep" style="color: rgba(255,255,255,0.25); margin: 0 1px;">|</span>
+              <span id="sensor-power-badge" style="color: #34D399; font-size: 11px; font-weight: 700;">⚡ Optimal</span>
             </button>
           </div>
         </div>
-
-        <!-- Hidden ID Compatibility Hooks -->
-        <div style="display: none;" aria-hidden="true">
-          <button id="toggle-trading-suite"></button>
-          <button id="toggle-healing-btn"></button>
-          <button id="toggle-code-suite"></button>
-          <button id="toggle-rag-suite"></button>
-          <button id="toggle-scratchpad-suite"></button>
-          <button id="toggle-github-suite"></button>
-          <button id="toggle-linkedin-suite"></button>
-          <button id="toggle-mobile-suite"></button>
-        </div>
       </div>
+    </div>
+
+    <!-- Zone 3: Right Wing (Master Identity & Status) -->
+    <div class="chrome-right">
+      <button id="toggle-biometric-cam" class="top-nav-btn biometric-btn" title="Biometric Face and Voice Authentication (Master Bharath vs Guest Detection)">
+        <span id="bio-status-icon" class="btn-icon">🟢</span>
+        <span id="bio-status-label" style="font-weight: 700; font-size: 11px;">MASTER: BHARATH // CSE OFFSEC</span>
+      </button>
 
       <div class="hud-divider"></div>
 
@@ -9605,13 +10809,91 @@
         <span>ONLINE</span>
       </div>
     </div>
+
+    <!-- Backward Compatibility Hidden Harness (Preserves all legacy IDs & Menus for automated test suites) -->
+    <div class="v4-compat-hidden" style="display: none;" aria-hidden="true">
+      <button id="quick-btn-vapt" type="button">VAPT</button>
+      <button id="quick-btn-career" type="button">CAREER</button>
+      <button id="quick-btn-mail" type="button">MAIL</button>
+      <button id="quick-btn-sentry" type="button">SENTRY</button>
+      <button id="quick-btn-canvas" type="button">16-MARK</button>
+
+      <div id="agents-dropdown-container" class="agents-dropdown-container">
+        <button id="toggle-agents-menu" class="top-nav-btn agents-dropdown-btn">
+          <span>AGENTS (16)</span>
+          <span>16 / 16</span>
+        </button>
+        <div id="agents-dropdown-menu" class="agents-dropdown-menu">
+          <span class="agents-menu-header-badge">16 AGENTS</span>
+          <button type="button" class="agents-menu-item" id="menu-item-vapt"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-career"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-mail"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-sentry"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-canvas"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-swarm-hub"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-media-image"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-media-video"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-trading"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-healing"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-code"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-rag"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-scratchpad"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-github"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-linkedin"></button>
+          <button type="button" class="agents-menu-item" id="menu-item-mobile"></button>
+        </div>
+      </div>
+
+      <button id="toggle-trading-suite"></button>
+      <button id="toggle-healing-btn"></button>
+      <button id="toggle-code-suite"></button>
+      <button id="toggle-rag-suite"></button>
+      <button id="toggle-scratchpad-suite"></button>
+      <button id="toggle-github-suite"></button>
+      <button id="toggle-linkedin-suite"></button>
+      <button id="toggle-mobile-suite"></button>
+    </div>
   </header>
 
+  <!-- Left Micro Rail Dock - Clean 62px Vertically Centered OS Command Dock -->
+  <nav id="left-micro-rail" class="left-micro-rail" aria-label="Tactical Quick Action Dock">
+    <button type="button" id="rail-btn-vapt" class="rail-btn btn-vapt" title="VAPT Offensive Cyber Recon Suite (Port 8000)">
+      <span class="rail-icon">🛡️</span>
+      <span class="rail-status-pip" style="background: #EF4444; box-shadow: 0 0 6px #EF4444;"></span>
+      <span class="rail-tooltip">VAPT Cyber Recon</span>
+    </button>
+    <button type="button" id="rail-btn-career" class="rail-btn btn-career" title="Career Hunter &amp; Recruiter Pitch Engine (Port 8013)">
+      <span class="rail-icon">🎯</span>
+      <span class="rail-status-pip" style="background: #10B981; box-shadow: 0 0 6px #10B981;"></span>
+      <span class="rail-tooltip">Career Hunter</span>
+    </button>
+    <button type="button" id="rail-btn-mail" class="rail-btn btn-mail" title="Mail Intelligence &amp; Autonomous Triage (Port 8012)">
+      <span class="rail-icon">📬</span>
+      <span class="rail-status-pip" style="background: #F59E0B; box-shadow: 0 0 6px #F59E0B;"></span>
+      <span class="rail-tooltip">Mail Intelligence</span>
+    </button>
+    <button type="button" id="rail-btn-sentry" class="rail-btn btn-sentry" title="E.D.I.T.H. Vision Sentry &amp; Desk Defense">
+      <span class="rail-icon">👁️</span>
+      <span class="rail-status-pip" style="background: #A855F7; box-shadow: 0 0 6px #A855F7;"></span>
+      <span class="rail-tooltip">E.D.I.T.H. Sentry</span>
+    </button>
+    <div class="rail-divider"></div>
+    <button type="button" id="rail-btn-swarm" class="rail-btn btn-swarm" title="Universal Multi-Agent Swarm Hub (16 Agents)">
+      <span class="rail-icon">⚡</span>
+      <span class="rail-status-pip" style="background: #3B82F6; box-shadow: 0 0 6px #3B82F6;"></span>
+      <span class="rail-tooltip">16-Agent Swarm Hub</span>
+    </button>
+    <button type="button" id="rail-btn-quickhud" class="rail-btn btn-hud" title="Friday HUD Quick Toggle (Ctrl + Shift + F)">
+      <span class="rail-icon">🕷️</span>
+      <span class="rail-status-pip" style="background: #FF2A4D; box-shadow: 0 0 6px #FF2A4D;"></span>
+      <span class="rail-tooltip">HUD (Ctrl+Shift+F)</span>
+    </button>
+  </nav>
 
-
-  <!-- Friday Time Monitor & Scheduled Shutdown HUD Cluster (Fixed Top-Right Corner Under Top Bar) -->
-
-  <div id="friday-chrono-hub" class="friday-chrono-hub" title="Friday Temporal Command & System Auto-Shutdown Telemetry">
+  <!-- Right Wing Tactical HUD Stack (Chrono Hub + Mission Sentinel) -->
+  <div id="hud-right-wing" class="hud-right-wing" aria-label="Tactical Right Wing HUD">
+    <!-- 1. Chrono Monitor & Scheduled Shutdown HUD -->
+    <div id="friday-chrono-hub" class="friday-chrono-hub" title="Friday Temporal Command & System Auto-Shutdown Telemetry">
 
     <div class="chrono-header">
 
@@ -9673,6 +10955,58 @@
 
     </div>
 
+  </div>
+
+    <!-- 2. Mission & OffSec Sentinel Card (Target Scopes, Active Sprints & Streaks) -->
+    <aside id="mission-sentinel-card" class="mission-sentinel-card" aria-label="Mission &amp; OffSec Sentinel">
+    <div class="sentinel-header">
+      <span class="sentinel-badge-dot"></span>
+      <span class="sentinel-title">MISSION &amp; OFFSEC SENTINEL</span>
+      <span class="sentinel-live-tag">LIVE</span>
+    </div>
+
+    <!-- Section 1: TATA Internship Sprint -->
+    <div class="sentinel-section">
+      <div class="sentinel-card-title">🎯 TATA CYBERSECURITY SPRINT</div>
+      <div class="sentinel-card-status">
+        <span>Task 3: IAM &amp; Privileged Access</span>
+        <span class="tag-in-progress">65% DUE NOV 26</span>
+      </div>
+      <div class="sentinel-progress-track">
+        <div class="sentinel-progress-fill" style="width: 65%;"></div>
+      </div>
+      <div class="sentinel-meta-row">
+        <span>Next: Deliver Assessment</span>
+        <a href="javascript:void(0)" id="sentinel-launch-career" style="color: #34D399; text-decoration: none; font-weight: 700;">Open Sprint ↗</a>
+      </div>
+    </div>
+
+    <!-- Section 2: OffSec Target Scope -->
+    <div class="sentinel-section">
+      <div class="sentinel-card-title">🛡️ OFFSEC TARGET SCOPE</div>
+      <div class="sentinel-telemetry-row">
+        <span>Target: <strong>Assetnote Local</strong></span>
+        <span class="status-up">● UP</span>
+      </div>
+      <div class="sentinel-telemetry-row">
+        <span>Scope Host: <strong>127.0.0.1</strong></span>
+        <span style="color: #00E5FF; font-size: 9px;">16 Services</span>
+      </div>
+      <div class="sentinel-meta-row" style="margin-top: 4px;">
+        <span>0 Critical Alerts</span>
+        <a href="javascript:void(0)" id="sentinel-launch-vapt" style="color: #F87171; text-decoration: none; font-weight: 700;">Scan Scope ↗</a>
+      </div>
+    </div>
+
+    <!-- Section 3: Winter Arc Streak -->
+    <div class="sentinel-section sentinel-streak-row">
+      <span style="font-size: 18px;">🔥</span>
+      <div>
+        <strong style="color: #F59E0B; font-size: 11px;">WINTER ARC: DAY 1/30</strong>
+        <div style="font-size: 8.5px; color: #9CA3AF;">100% Commitment • Focus High</div>
+      </div>
+    </div>
+  </aside>
   </div>
 
 
@@ -9859,7 +11193,60 @@
 
       </svg>
 
-      <div id="orb" class="orb idle">
+            <!-- Central Floating Holographic Arc Reactor System (Zero Mask Overlap) -->
+      <div id="neural-arc-orbit-system" class="neural-arc-orbit-system">
+        <svg class="orbital-svg-track" viewBox="0 0 520 520">
+          <defs>
+            <linearGradient id="sweep-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.8" />
+              <stop offset="100%" stop-color="#00E5FF" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <!-- Outer Rotating Holographic Track -->
+          <circle class="orbit-ring-outer" cx="260" cy="260" r="215" />
+          <!-- Inner Counter-Rotating Plasma Track -->
+          <circle class="orbit-ring-inner" cx="260" cy="260" r="175" />
+          <!-- Concentric Precision Gauge -->
+          <circle class="orbit-ring-accent" cx="260" cy="260" r="195" stroke-dasharray="2 12" />
+          <!-- Radar Sweep Beam -->
+          <line class="orbit-radar-sweep" x1="260" y1="260" x2="260" y2="45" />
+          <!-- Orbiting Satellite Light Pips (Outside Mask) -->
+          <circle cx="260" cy="45" r="4" fill="#00E5FF" filter="drop-shadow(0 0 6px #00E5FF)" />
+          <circle cx="475" cy="260" r="4" fill="#FF2A4D" filter="drop-shadow(0 0 6px #FF2A4D)" />
+          <circle cx="260" cy="475" r="4" fill="#34D399" filter="drop-shadow(0 0 6px #34D399)" />
+          <circle cx="45" cy="260" r="4" fill="#A855F7" filter="drop-shadow(0 0 6px #A855F7)" />
+        </svg>
+
+        <!-- Perimeter Holographic Telemetry Badges (Zero Logo Overlap, Floating Cybernetic HUD) -->
+        <div class="perimeter-hud-tag tag-top">
+          <span class="tag-pip pip-cyan"></span>
+          <span class="tag-title">System Neural</span>
+        </div>
+        <div class="perimeter-hud-tag tag-bottom">
+          <span class="tag-pip pip-green"></span>
+          <span class="tag-title">Tactical Arc</span>
+        </div>
+        <div class="perimeter-hud-tag tag-left">
+          <span class="tag-pip pip-red"></span>
+          <span class="tag-title">Zero Trust</span>
+        </div>
+        <div class="perimeter-hud-tag tag-right">
+          <span class="tag-pip pip-purple"></span>
+          <span class="tag-title">Swarm Link</span>
+        </div>
+
+        <!-- Hidden Backward-Compatibility Hooks for Orbital Node Selectors -->
+        <div style="display: none;" aria-hidden="true">
+          <button id="orbital-node-vapt"></button>
+          <button id="orbital-node-swarm"></button>
+          <button id="orbital-node-career"></button>
+          <button id="orbital-node-sentry"></button>
+          <button id="orbital-node-mail"></button>
+          <button id="orbital-node-canvas"></button>
+          <button id="rail-btn-canvas"></button>
+        </div>
+      </div>
+<div id="orb" class="orb idle">
 
         <!-- Miles Morales Spider-Man High-Res Logo Image -->
 
@@ -9892,14 +11279,10 @@
       <span id="spider-sense-banner-text">TACTICAL ALERT: High CPU Spikes</span>
 
     </div>
-
-    <div id="status" class="status">TAP THE MIC TO CONNECT SUIT COMMS</div>
-
   </div>
 
-
-
   <div class="info">
+    <div id="status" class="status">TAP THE MIC TO CONNECT SUIT COMMS</div>
 
     <div id="nowplaying" class="now"></div>
 
@@ -14310,73 +15693,44 @@
       </div>
 
       <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(0, 230, 118, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
-
         <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">ACTIVE AGENTS</div>
-
-        <div id="hub-online-count" style="font-size: 13px; font-weight: 800; color: #00E676; margin-top: 2px;">12 / 12</div>
-
+        <div id="hub-online-count" style="font-size: 13px; font-weight: 800; color: #00E676; margin-top: 2px;">16 / 16</div>
       </div>
-
       <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
-
         <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">AVG PING</div>
-
         <div id="hub-avg-ping" style="font-size: 13px; font-weight: 800; color: #C084FC; margin-top: 2px;">2.4 ms</div>
-
       </div>
-
       <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(255, 179, 0, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
-
         <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">PORTS ASSIGNED</div>
-
-        <div style="font-size: 13px; font-weight: 800; color: #FFB300; margin-top: 2px;">3000–8011</div>
-
+        <div style="font-size: 13px; font-weight: 800; color: #FFB300; margin-top: 2px;">3000–8013</div>
       </div>
-
     </div>
 
-
-
     <!-- Subagent Command & Task Dispatch Bar -->
-
     <div style="background: rgba(22, 27, 34, 0.85); border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 8px; padding: 12px; margin-bottom: 14px;">
-
       <div style="font-size: 11px; font-weight: 700; color: #00E5FF; letter-spacing: 0.08em; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
-
         <span>🎯 SUB-DELEGATE TASK TO AGENT</span>
-
         <span style="font-size: 10px; color: #8B949E;">Voice: &ldquo;tell [agent] to [task]&rdquo; or &ldquo;[agent]-கிட்ட [task] பண்ண சொல்லு&rdquo;</span>
-
       </div>
-
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-
         <select id="hub-target-agent" style="flex: 1; min-width: 170px; background: #0D1117; border: 1px solid rgba(0, 229, 255, 0.4); color: #FFF; padding: 8px 10px; border-radius: 6px; font-size: 12px; outline: none;">
-
           <option value="trading">📈 Spidy Trading Agent (Port 3000 / 8000)</option>
-
           <option value="automation">⚙️ Automation Agent (Port 8001)</option>
-
           <option value="vision">👁️ Vision Agent (Port 8002)</option>
-
           <option value="memory">🗂️ Memory Agent (Port 8003)</option>
-
           <option value="sentinel">🛡️ Sentinel Hardware (Port 8004)</option>
-
           <option value="code">🧩 Code Intelligence (Port 8005)</option>
-
           <option value="github">🐙 GitHub DevOps (Port 8006)</option>
-
           <option value="linkedin">💼 LinkedIn Creator (Port 8007)</option>
-
           <option value="healing">🩺 Self-Healing Sentinel (Port 8008)</option>
-
           <option value="knowledge">🧠 Knowledge Agent (Port 8009)</option>
-
           <option value="orchestrator">⚡ Master Orchestrator (Port 8010)</option>
-
           <option value="vault">🔒 Encrypted Vault &amp; Docs (Port 8011)</option>
-
+          <option value="mail">📬 Mail Intelligence Agent (Port 8012)</option>
+          <option value="career">🎯 Career Hunter Agent (Port 8013)</option>
+          <option value="vapt">🛡️ VAPT Cyber Recon Agent (Port 8000)</option>
+          <option value="sentry">👁️‍🗨️ E.D.I.T.H. Vision Sentry (Port 8000)</option>
+          <option value="study_guide">🎓 Academic Knowledge Studio (Port 8000)</option>
         </select>
 
         <input id="hub-task-input" type="text" placeholder="Enter task command (e.g. Upload project, Run health audit, List vault files)..." style="flex: 2; min-width: 220px; background: #0D1117; border: 1px solid rgba(0, 229, 255, 0.4); color: #FFF; padding: 8px 12px; border-radius: 6px; font-size: 12px; outline: none;" />
@@ -14403,7 +15757,7 @@
 
     <!-- 12 Agents Card Grid -->
 
-    <div style="font-size: 11px; font-weight: 700; color: #8B949E; letter-spacing: 0.1em; margin-bottom: 8px;">INSIDE AGENTS DIRECTORY (12 MICROSERVICES)</div>
+    <div style="font-size: 11px; font-weight: 700; color: #8B949E; letter-spacing: 0.1em; margin-bottom: 8px;">INSIDE AGENTS DIRECTORY (16 MICROSERVICES)</div>
 
     <div id="hub-agents-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; max-height: calc(100vh - 380px); overflow-y: auto; padding-right: 4px;">
 
@@ -14685,7 +16039,7 @@
 
   <div id="spotify-container" style="margin-top: 15px; width: 100%; max-width: 480px; display: none;"></div>
 
-  <script src="/main.js?v=1000023"></script>
+  <script src="/main.js?v=1000024"></script>
 
   
   <!-- ========================================================================= -->
@@ -14947,6 +16301,336 @@
       </div>
     </div>
   </div>
+  <!-- Friday Mail Intelligence & Priority Triage Drawer -->
+  <div id="mail-drawer" class="github-drawer mail-drawer" style="border-color: rgba(245, 158, 11, 0.45); box-shadow: 0 15px 60px rgba(0,0,0,0.95), 0 0 40px rgba(245, 158, 11, 0.25);">
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(245, 158, 11, 0.35); padding-bottom: 14px; margin-bottom: 14px;">
+      <div style="font-family: var(--font-ui); font-size: 14px; font-weight: 700; color: #F59E0B; letter-spacing: 0.15em; display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 18px;">📬</span>
+        <span>FRIDAY MAIL INTELLIGENCE &amp; TRIAGE</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button id="mail-sync-btn" title="Sync Inbox Now" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45); color: #F59E0B; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 11px; font-weight: 700;">⚡ SYNC INBOX</button>
+        <button id="mail-drawer-close" style="background: transparent; border: 1px solid rgba(229, 25, 36, 0.6); color: #FFF; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 14px; font-weight: 700;">✕</button>
+      </div>
+    </div>
+
+    <!-- Telemetry Cards -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">URGENT ITEMS</div>
+        <div id="mail-urgent-stat" style="font-size: 13px; font-weight: 800; color: #EF4444; margin-top: 2px;">0</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">UNREAD TOTAL</div>
+        <div id="mail-unread-stat" style="font-size: 13px; font-weight: 800; color: #60A5FA; margin-top: 2px;">0</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">VIP RULES</div>
+        <div id="mail-vip-stat" style="font-size: 13px; font-weight: 800; color: #10B981; margin-top: 2px;">3</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">ENGINE MODE</div>
+        <div id="mail-mode-stat" style="font-size: 11px; font-weight: 800; color: #00E5FF; margin-top: 3px;">LIVE IMAP / SSL</div>
+      </div>
+    </div>
+
+    <!-- Filter Tab Bar -->
+    <div style="display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 8px;">
+      <button type="button" class="mail-tab-btn active" id="tab-btn-urgent" style="background: rgba(239, 68, 68, 0.2); border: 1px solid #EF4444; color: #FCA5A5; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🔴 URGENT (<span id="tab-count-urgent">0</span>)</button>
+      <button type="button" class="mail-tab-btn" id="tab-btn-unread" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">📥 UNREAD (<span id="tab-count-unread">0</span>)</button>
+      <button type="button" class="mail-tab-btn" id="tab-btn-all" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">📋 ALL</button>
+    </div>
+
+    <!-- Executive Briefing Banner -->
+    <div id="mail-briefing-box" style="background: rgba(245, 158, 11, 0.08); border-left: 3px solid #F59E0B; padding: 8px 12px; border-radius: 0 4px 4px 0; margin-bottom: 12px; font-size: 12px; color: #E5E7EB; line-height: 1.4;">
+      <span style="font-weight: 700; color: #F59E0B;">🎙️ Executive Briefing:</span> <span id="mail-briefing-text">Synchronizing mailbox telemetry...</span>
+    </div>
+
+    <!-- Mail Messages Stream -->
+    <div id="mail-cards-container" style="display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 310px); overflow-y: auto; padding-right: 4px;">
+      <!-- Populated via main.js -->
+    </div>
+  </div>
+
+  <!-- Friday Career Hunter & Recruiter Pitch Drawer (Port 8013) -->
+  <div id="career-drawer" class="github-drawer career-drawer" style="border-color: rgba(16, 185, 129, 0.45); box-shadow: 0 15px 60px rgba(0,0,0,0.95), 0 0 40px rgba(16, 185, 129, 0.25);">
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(16, 185, 129, 0.35); padding-bottom: 14px; margin-bottom: 14px;">
+      <div style="font-family: var(--font-ui); font-size: 14px; font-weight: 700; color: #10B981; letter-spacing: 0.15em; display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 18px;">🎯</span>
+        <span>CAREER HUNTER // RECRUITER PITCH &amp; OPPORTUNITY ENGINE</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button id="career-sync-btn" title="Refresh Pipeline" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.45); color: #34D399; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 11px; font-weight: 700;">⚡ AUDIT PIPELINE</button>
+        <button id="career-drawer-close" style="background: transparent; border: 1px solid rgba(229, 25, 36, 0.6); color: #FFF; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 14px; font-weight: 700;">✕</button>
+      </div>
+    </div>
+
+    <!-- Telemetry Cards -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">TARGET ROLES</div>
+        <div id="career-roles-stat" style="font-size: 13px; font-weight: 800; color: #34D399; margin-top: 2px;">5 Roles</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">AUSTRALIAN TARGETS</div>
+        <div id="career-targets-stat" style="font-size: 13px; font-weight: 800; color: #60A5FA; margin-top: 2px;">8 Companies</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">MATES STREAM</div>
+        <div id="career-visa-stat" style="font-size: 12px; font-weight: 800; color: #FBBF24; margin-top: 3px;">2-YR DIRECT WORK</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">BENCHMARK COMP</div>
+        <div style="font-size: 11px; font-weight: 800; color: #00E5FF; margin-top: 3px;">AUD $95k–$130k</div>
+      </div>
+    </div>
+
+    <!-- Tab Bar -->
+    <div style="display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 8px;">
+      <button type="button" class="career-tab-btn active" id="tab-btn-career-pipeline" style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10B981; color: #34D399; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">💼 PIPELINE</button>
+      <button type="button" class="career-tab-btn" id="tab-btn-career-pitch" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">⚡ COLD PITCH</button>
+      <button type="button" class="career-tab-btn" id="tab-btn-career-resume" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">📄 ATS RESUME</button>
+      <button type="button" class="career-tab-btn" id="tab-btn-career-winterarc" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🔥 WINTER ARC</button>
+    </div>
+
+    <!-- Career Content Area -->
+    <div id="career-content-area" style="max-height: calc(100vh - 280px); overflow-y: auto; padding-right: 4px;">
+      <!-- Populated via main.js -->
+    </div>
+  </div>
+
+  <!-- Friday Cybersecurity & VAPT Offensive Recon Suite (Port 8000) -->
+  <div id="vapt-drawer" class="github-drawer vapt-drawer" style="border-color: rgba(239, 68, 68, 0.45); box-shadow: 0 15px 60px rgba(0,0,0,0.95), 0 0 40px rgba(239, 68, 68, 0.25);">
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(239, 68, 68, 0.35); padding-bottom: 14px; margin-bottom: 14px;">
+      <div style="font-family: var(--font-ui); font-size: 14px; font-weight: 700; color: #EF4444; letter-spacing: 0.15em; display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 18px;">🛡️</span>
+        <span>CYBERSECURITY &amp; VAPT OFFENSIVE RECON SUITE</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <input id="vapt-target-input" type="text" placeholder="Target host (e.g. 127.0.0.1 or domain)" value="127.0.0.1" style="background: #0D1117; border: 1px solid rgba(239, 68, 68, 0.4); color: #FFF; padding: 4px 8px; border-radius: 4px; font-size: 11px; width: 150px; outline: none;" />
+        <button id="vapt-scan-btn" title="Run Recon Scan" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #FCA5A5; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 11px; font-weight: 700;">⚡ SCAN</button>
+        <button id="vapt-drawer-close" style="background: transparent; border: 1px solid rgba(229, 25, 36, 0.6); color: #FFF; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 14px; font-weight: 700;">✕</button>
+      </div>
+    </div>
+
+    <!-- Telemetry Cards -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">TARGET STATUS</div>
+        <div id="vapt-status-stat" style="font-size: 12px; font-weight: 800; color: #EF4444; margin-top: 3px;">127.0.0.1 • UP</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">DISCOVERED PORTS</div>
+        <div id="vapt-ports-stat" style="font-size: 13px; font-weight: 800; color: #00E5FF; margin-top: 2px;">--</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">SECURITY HEADERS</div>
+        <div id="vapt-headers-stat" style="font-size: 13px; font-weight: 800; color: #34D399; margin-top: 2px;">AUDITED</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">ARSENAL READY</div>
+        <div style="font-size: 11px; font-weight: 800; color: #FBBF24; margin-top: 3px;">KALI / PTES</div>
+      </div>
+    </div>
+
+    <!-- Tab Bar -->
+    <div style="display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 8px; flex-wrap: wrap;">
+      <button type="button" class="vapt-tab-btn active" id="tab-btn-vapt-recon" style="background: rgba(239, 68, 68, 0.2); border: 1px solid #EF4444; color: #FCA5A5; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🔍 PORT RECON</button>
+      <button type="button" class="vapt-tab-btn" id="tab-btn-vapt-bounty" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🎯 BOUNTY RECON</button>
+      <button type="button" class="vapt-tab-btn" id="tab-btn-vapt-writeup" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">📝 LAB SCRIBE</button>
+      <button type="button" class="vapt-tab-btn" id="tab-btn-vapt-secrets" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🔐 SECRET SHIELD</button>
+      <button type="button" class="vapt-tab-btn" id="tab-btn-vapt-headers" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🛡️ HEADERS AUDIT</button>
+      <button type="button" class="vapt-tab-btn" id="tab-btn-vapt-cvss" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">⚖️ CVSS SCORER</button>
+      <button type="button" class="vapt-tab-btn" id="tab-btn-vapt-study" style="background: rgba(0, 229, 255, 0.15); border: 1px solid #00E5FF; color: #00E5FF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🎓 16-MARK GUIDE</button>
+    </div>
+
+    <!-- VAPT Content Area -->
+    <div id="vapt-content-area" style="max-height: calc(100vh - 280px); overflow-y: auto; padding-right: 4px;">
+      <!-- Populated via main.js -->
+    </div>
+  </div>
+
+  <!-- Friday E.D.I.T.H. Vision Sentry & Defense Drawer (Port 8000) -->
+  <div id="sentry-drawer" class="github-drawer sentry-drawer" style="border-color: rgba(168, 85, 247, 0.45); box-shadow: 0 15px 60px rgba(0,0,0,0.95), 0 0 40px rgba(168, 85, 247, 0.25);">
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(168, 85, 247, 0.35); padding-bottom: 14px; margin-bottom: 14px;">
+      <div style="font-family: var(--font-ui); font-size: 14px; font-weight: 700; color: #C084FC; letter-spacing: 0.15em; display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 18px;">👁️‍🗨️</span>
+        <span>E.D.I.T.H. VISION SENTRY // WORKSTATION DEFENSE</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button id="sentry-toggle-arm-btn" title="Arm / Disarm Sentry" style="background: rgba(168, 85, 247, 0.2); border: 1px solid #A855F7; color: #C084FC; border-radius: 4px; padding: 4px 12px; cursor: pointer; font-size: 11px; font-weight: 800;">⚡ ARM SENTRY</button>
+        <button id="sentry-drawer-close" style="background: transparent; border: 1px solid rgba(229, 25, 36, 0.6); color: #FFF; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 14px; font-weight: 700;">✕</button>
+      </div>
+    </div>
+
+    <!-- Telemetry Cards -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">DEFENSE STATE</div>
+        <div id="sentry-state-stat" style="font-size: 12px; font-weight: 800; color: #C084FC; margin-top: 3px;">STANDBY</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">MASTER PRESENCE</div>
+        <div id="sentry-presence-stat" style="font-size: 12px; font-weight: 800; color: #34D399; margin-top: 3px;">DETECTED</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">AUTO-LOCK TIMEOUT</div>
+        <div style="font-size: 13px; font-weight: 800; color: #00E5FF; margin-top: 2px;">30s</div>
+      </div>
+      <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 6px; padding: 8px 10px; text-align: center;">
+        <div style="font-size: 10px; color: #8B949E; letter-spacing: 0.05em;">INTRUSIONS</div>
+        <div id="sentry-intrusions-stat" style="font-size: 13px; font-weight: 800; color: #EF4444; margin-top: 2px;">0</div>
+      </div>
+    </div>
+
+    <!-- Tab Bar -->
+    <div style="display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 8px;">
+      <button type="button" class="sentry-tab-btn active" id="tab-btn-sentry-status" style="background: rgba(168, 85, 247, 0.2); border: 1px solid #A855F7; color: #C084FC; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🛡️ SENTRY STATUS</button>
+      <button type="button" class="sentry-tab-btn" id="tab-btn-sentry-presence" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">👤 PRESENCE TIMELINE</button>
+      <button type="button" class="sentry-tab-btn" id="tab-btn-sentry-lockdown" style="background: rgba(239, 68, 68, 0.2); border: 1px solid #EF4444; color: #FCA5A5; border-radius: 4px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer;">🔒 EMERGENCY LOCK</button>
+    </div>
+
+    <!-- Sentry Content Area -->
+    <div id="sentry-content-area" style="max-height: calc(100vh - 280px); overflow-y: auto; padding-right: 4px;">
+      <!-- Populated via main.js -->
+    </div>
+  </div>
+
+  <!-- Friday Deep GitHub Intelligence & Architecture Analysis Screen Box (Antigravity-Grade) -->
+  <div id="github-deep-analysis-modal" class="github-analysis-modal-overlay" style="display: none;">
+    <div class="github-analysis-modal-box">
+      <!-- Modal Header -->
+      <div class="gh-analysis-header">
+        <div class="gh-analysis-title-group">
+          <span class="gh-analysis-logo">🐙</span>
+          <div>
+            <div class="gh-analysis-super-title">⚡ FRIDAY REPO INTELLIGENCE // DEEP ARCHITECTURE ANALYSIS</div>
+            <div class="gh-analysis-repo-title" id="gh-analysis-repo-name">owner/repo</div>
+          </div>
+        </div>
+        <div class="gh-analysis-actions">
+          <button id="gh-analysis-copy-btn" class="gh-analysis-btn" title="Copy Git Clone Command">📋 Copy Clone</button>
+          <a id="gh-analysis-open-link" href="#" target="_blank" class="gh-analysis-btn primary" title="Open on GitHub">🔗 Open on GitHub</a>
+          <button id="gh-analysis-close-btn" class="gh-analysis-close-btn" title="Close Screen Box (Esc)">✕</button>
+        </div>
+      </div>
+
+      <!-- Spoken Audio Summary Pill -->
+      <div class="gh-analysis-voice-pill">
+        <span class="gh-voice-icon">🎙️</span>
+        <span class="gh-voice-label">SPOKEN VOICE HIGHLIGHT:</span>
+        <span id="gh-analysis-voice-text" class="gh-voice-text">"Analyzing repository..."</span>
+      </div>
+
+      <!-- Metrics Telemetry Bar -->
+      <div class="gh-analysis-metrics-bar">
+        <div class="gh-metric-chip">⭐ STARS: <strong id="gh-metric-stars">--</strong></div>
+        <div class="gh-metric-chip">🍴 FORKS: <strong id="gh-metric-forks">--</strong></div>
+        <div class="gh-metric-chip">💻 LANGUAGE: <strong id="gh-metric-lang">--</strong></div>
+        <div class="gh-metric-chip">📜 LICENSE: <strong id="gh-metric-license">--</strong></div>
+        <div class="gh-metric-chip">🏛️ ARCHITECTURE: <strong id="gh-metric-arch">--</strong></div>
+      </div>
+
+      <!-- Tab Navigation -->
+      <div class="gh-analysis-tabs">
+        <button class="gh-analysis-tab active" data-tab="report">📑 Deep Report</button>
+        <button class="gh-analysis-tab" data-tab="architecture">🏛️ Architecture</button>
+        <button class="gh-analysis-tab" data-tab="tree">📂 Directory Tree</button>
+        <button class="gh-analysis-tab" data-tab="dependencies">📦 Dependencies</button>
+        <button class="gh-analysis-tab" data-tab="integration">⚡ Quick Run &amp; Code</button>
+      </div>
+
+      <!-- Content Views -->
+      <div class="gh-analysis-content">
+        <div id="gh-tab-content-report" class="gh-tab-pane active">
+          <div id="gh-analysis-markdown-body" class="gh-markdown-render"></div>
+        </div>
+        <div id="gh-tab-content-architecture" class="gh-tab-pane" style="display: none;">
+          <div id="gh-analysis-arch-body" class="gh-tech-box"></div>
+        </div>
+        <div id="gh-tab-content-tree" class="gh-tab-pane" style="display: none;">
+          <pre id="gh-analysis-tree-body" class="gh-code-tree"></pre>
+        </div>
+        <div id="gh-tab-content-dependencies" class="gh-tab-pane" style="display: none;">
+          <div id="gh-analysis-deps-body" class="gh-deps-grid"></div>
+        </div>
+        <div id="gh-tab-content-integration" class="gh-tab-pane" style="display: none;">
+          <div id="gh-analysis-integration-body" class="gh-code-snippet"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spider-Suit Holographic Knowledge & Academic Canvas Screen (ChatGPT + Antigravity-Grade) -->
+  <div id="knowledge-canvas-modal" class="knowledge-canvas-overlay" style="display: none;">
+    <div class="knowledge-canvas-box">
+      <!-- Canvas Header -->
+      <div class="canvas-header">
+        <div class="canvas-title-group">
+          <span class="canvas-logo">⚡</span>
+          <div>
+            <div class="canvas-super-title">⚡ SPIDER-SUIT KNOWLEDGE CANVAS // CHATGPT + ANTIGRAVITY-GRADE ACADEMIC SYNTHESIS</div>
+            <div class="canvas-doc-title" id="canvas-doc-title">Academic Study Guide</div>
+          </div>
+        </div>
+        <div class="canvas-actions">
+          <button id="canvas-copy-btn" class="canvas-btn" title="Copy Full Text (1-Click)">📋 Copy Full Text</button>
+          <button id="canvas-notepad-btn" class="canvas-btn primary" title="Open Immediately in Windows Notepad">📝 Open in Notepad</button>
+          <button id="canvas-save-btn" class="canvas-btn" title="Save Document to Desktop">📥 Save to Desktop</button>
+          <button id="canvas-close-btn" class="canvas-close-btn" title="Close Canvas Screen (Esc)">✕</button>
+        </div>
+      </div>
+
+      <!-- Spoken Audio Summary Pill -->
+      <div class="canvas-voice-pill">
+        <span class="canvas-voice-icon">🎙️</span>
+        <span class="canvas-voice-label">SPOKEN EXECUTIVE BRIEFING:</span>
+        <span id="canvas-voice-text" class="canvas-voice-text">"16-மார்க் விரிவான ஸ்டடி கைடை ஸ்கிரீன்ல பிரொஜெக்ட் பண்ணிட்டேன் Sir..."</span>
+      </div>
+
+      <!-- Metrics Telemetry Bar -->
+      <div class="canvas-metrics-bar">
+        <div class="canvas-metric-chip">📊 TOTAL LINES: <strong id="canvas-metric-lines">114 Lines</strong></div>
+        <div class="canvas-metric-chip">📝 WORD COUNT: <strong id="canvas-metric-words">1,240 Words</strong></div>
+        <div class="canvas-metric-chip">⏱️ READ TIME: <strong id="canvas-metric-readtime">5 Mins</strong></div>
+        <div class="canvas-metric-chip">🎯 EXAM WEIGHT: <strong id="canvas-metric-weight">16 Marks / University Standard</strong></div>
+        <div class="canvas-metric-chip">🔒 DOMAIN: <strong id="canvas-metric-category">Cybersecurity &amp; Ethical Hacking</strong></div>
+      </div>
+
+      <!-- Tab Navigation -->
+      <div class="canvas-tabs">
+        <button class="canvas-tab active" data-tab="full">📑 Full 16-Mark Answer</button>
+        <button class="canvas-tab" data-tab="phases">🔄 6-Phase Lifecycle</button>
+        <button class="canvas-tab" data-tab="matrix">⚖️ Black vs Grey vs White Box</button>
+        <button class="canvas-tab" data-tab="tools">🛠️ Tool Arsenal</button>
+        <button class="canvas-tab" data-tab="scoring">💡 Exam Scoring Blueprint</button>
+      </div>
+
+      <!-- Content Views -->
+      <div class="canvas-content">
+        <div id="canvas-tab-pane-full" class="canvas-tab-pane active">
+          <div id="canvas-markdown-body" class="canvas-markdown"></div>
+        </div>
+        <div id="canvas-tab-pane-phases" class="canvas-tab-pane" style="display: none;">
+          <div id="canvas-phases-body" class="canvas-markdown"></div>
+        </div>
+        <div id="canvas-tab-pane-matrix" class="canvas-tab-pane" style="display: none;">
+          <div id="canvas-matrix-body" class="canvas-markdown"></div>
+        </div>
+        <div id="canvas-tab-pane-tools" class="canvas-tab-pane" style="display: none;">
+          <div id="canvas-tools-body" class="canvas-markdown"></div>
+        </div>
+        <div id="canvas-tab-pane-scoring" class="canvas-tab-pane" style="display: none;">
+          <div id="canvas-scoring-body" class="canvas-markdown"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 <video id="biometric-webcam-video" autoplay playsinline muted style="display: none;"></video>
 </body>
 

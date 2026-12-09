@@ -15,6 +15,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 from fastapi import Request, HTTPException
+from starlette.requests import HTTPConnection
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -59,7 +60,7 @@ def get_friday_ipc_token() -> str:
 FRIDAY_IPC_TOKEN = get_friday_ipc_token()
 
 
-def is_authorized_ipc_or_local(request: Request) -> bool:
+def is_authorized_ipc_or_local(request: HTTPConnection) -> bool:
     """Verify that a request to an agent endpoint originates from an authenticated caller.
     
     Accepts:

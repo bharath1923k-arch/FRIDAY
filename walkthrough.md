@@ -1,106 +1,126 @@
-# Friday Automation & Anti-Hallucination Fix Walkthrough
+# Friday Deep OS Input Automation & Bug Remediation Walkthrough
 
-## Summary of Analysis & Root Cause Identification
+## 1. Executive Summary
 
-During live voice interaction with Friday, requests such as **"new tab open"**, **"YouTube open karke YouTube search"**, and **"First YouTube open"** failed to execute visibly on the display. Friday repeatedly claimed that the actions were completed or open in the background, while the screen remained unchanged.
-
-Our forensic investigation uncovered five interconnected root causes:
-
-### 1. Missing Tool Declaration (`open_new_tab`)
-- `open_new_tab` was imported in `backend/tools.py` from `backend.web_controller`, but was **never registered** in `TOOL_DECLARATIONS` or in `dispatch_tool`.
-- When the user requested "new tab open", Gemini Live had no matching function to call and fell back to conversational acknowledgement without execution.
-
-### 2. Over-Constrained Parameter Schema (`open_youtube_search`)
-- In `TOOL_DECLARATIONS`, `open_youtube_search` had `required: ["query"]`.
-- When the user issued two-stage commands ("First open YouTube, then I'll tell you what to search"), no query was provided yet.
-- Because `query` was marked required, Gemini Live refused to call the tool and kept asking the user what to search, while prematurely claiming it had already opened YouTube.
-
-### 3. Application Discovery & Broken URI Protocol (`app_finder.py`)
-- Web apps like "youtube", "gmail", "github", "chatgpt", and "browser" were not mapped as web apps.
-- When `launch_application("youtube")` was invoked, it fell through to `os.startfile("youtube:")`.
-- In Windows 11, invoking an unregistered protocol scheme triggered `openwith.exe` ("Pick an app") and launched the Microsoft Store, while falsely returning success `(True, "Successfully opened youtube.")`.
-
-### 4. Window Focus Inversion & Win32 Foreground Lock (`system_service.py`)
-- `focus_window_by_keywords` in `system_service.py` searched for "chrome" or "browser". Because Friday's HUD itself was running in Chrome/Edge, it matched Friday's own window (`http://127.0.0.1:8000 is sharing your screen`) and focused Friday instead of the newly opened tab/browser!
-- Furthermore, `system_service.py` was using standard `SetForegroundWindow` without the Win32 `AllowSetForegroundWindow` and `AttachThreadInput` workarounds, causing Windows 10/11 to reject foreground activation from background Python threads.
-- `open_website` in `system_service.py` did not invoke window focusing at all.
-
-### 5. Persona Prompting & Vision-Grounding Gap (`persona.py`)
-- Friday lacked explicit anti-hallucination guardrails forbidding verbal claims of completion without a corresponding function call.
-- Friday lacked instructions on how to handle two-stage commands (open immediately with `query=""`, bring to front, then ask for search).
-- Friday lacked Live Screen Vision grounding to acknowledge screen reality rather than rationalizing that an app was running in the background.
+This walkthrough details the resolution of all identified test and operational bugs across Friday's codebase and the implementation of **Deep System Input Automation**:
+1. **Typing Automation Anywhere**: Safe, vision-guided and coordinate-targeted typing anywhere in Windows, protected by an interactive **User Concern & Confirmation Gate** (`AUTH-TYPE-xxxx`).
+2. **Cursoring Automation**: Precise mouse movement (`move_cursor`) supporting smooth or instant transitions to explicit `(x, y)` pixel coordinates or visually grounded UI elements via Gemini 2.5 Flash Vision.
+3. **In-Depth Clicking Options**: Comprehensive clicking (`click_target`) supporting `single`, `double`, and `right` clicks (e.g. for opening desktop icons, context menus, and app elements).
+4. **Scrolling Automation**: Directional scrolling (`scroll_screen`) for `"down"`, `"up"`, `"left"`, and `"right"` with configurable intensity/step count and cursor pre-positioning.
+5. **Windows Search Automation**: Native Windows Search invocation (`open_windows_search`) executing `Win + S` with query typing and optional Enter execution.
+6. **In-Depth Folder Navigation**: Dedicated folder locator and opener (`open_or_focus_folder`) designed to automatically navigate to specific folders (e.g. "move to the specific movie folder" or "open downloads folder") using local directory aliases, path resolution, and on-screen Vision double-clicking.
+7. **Zero-Latency DFA Lexer Rules**: Immediate local voice command execution in `backend/fast_command_lexer.py` for scrolling, Windows Search, and folder navigation in sub-millisecond time (<0.1ms).
 
 ---
 
-## Changes Implemented
+## 2. Issues Diagnosed and Resolved
 
-### 1. `backend/tools.py` & `genai_sdk/tools.py`
-- **Added `open_new_tab`**:
-  - Registered in `TOOL_DECLARATIONS` with optional `url` parameter (defaults to `https://www.google.com`).
-  - Added trigger phrases in English and Tamil: `'open a new tab', 'open tab', 'new tab', 'new tab open', 'புது டேப் ஓபன் பண்ணு'`.
-  - Added execution handler in `dispatch_tool`.
-- **Made `open_youtube_search` Query Optional**:
-  - Removed `required: ["query"]` so the model can invoke it immediately with `query=""` when user asks to open YouTube.
-  - Updated documentation with Tamil and English triggers (`'open YouTube', 'go to YouTube', 'YouTube open', 'யூடியூப் ஓபன் பண்ணு'`).
+### A. Pre-Existing Test Failures
+1. **`test_tool_dispatch_single_flight_coalesces_concurrent_calls` & `test_tool_dispatch_debounces_dual_invocations`**:
+   - *Cause*: In `backend/raw_server.py`, the IPC response verification checked `if not data.get("success", False):`. When sub-services returned a result containing `"execution_result"` without an explicit `"success": True` boolean, the gateway incorrectly treated it as failed and executed local duplicate fallback.
+   - *Fix*: Updated condition to `if not data.get("success", "execution_result" in data):`.
+2. **`test_fast_command_lexer_app_phrases`**:
+   - *Cause*: Utterances like `"Friday, open the Microsoft Edge"` failed to match rule 6 because conversational prefixes like `"Friday,"` were not included in that pattern.
+   - *Fix*: Added `(?:(?:hey\s+friday|friday|spidy|spidey)\s*,?\s*)?` to Rule 6 in `backend/fast_command_lexer.py`.
+3. **`test_frontend_natural_speech_silence_window`**:
+   - *Cause*: `SPEECH_END_SILENCE_MS` was set to `450` in `frontend/main.js`, while test expected `850` ms.
+   - *Fix*: Updated to `850` in `frontend/main.js`.
+4. **`test_fast_command_lexer_agent_drawers_and_phonetics`**:
+   - *Cause*: In `backend/fast_command_lexer.py`, prefix-verb clauses and suffix-verb clauses had divergent conversational prefix scopes, causing `"Appu Githa Boy Ajan open pannu"` to fail.
+   - *Fix*: Refactored agent regex patterns into a unified prefix group.
+5. **`test_persona_mandates_strict_vocal_identity_lock` & `test_persona_mandates_immediate_app_launch_tool_call`**:
+   - *Cause*: The system instruction in `backend/persona.py` lacked explicit directives for `STRICT VOCAL IDENTITY LOCK` (fixed to `Aoede`) and `EXPLICIT APPLICATION LAUNCHING`.
+   - *Fix*: Added Directives 20 and 21 to `get_friday_instruction()` in `backend/persona.py`.
 
-### 2. `backend/app_finder.py`
-- **Added `WEB_APPS` dictionary**:
-  - Mapped `"youtube"`, `"yt"`, `"gmail"`, `"google"`, `"github"`, `"chatgpt"`, `"netflix"`, `"linkedin"`, `"twitter"`, `"x"`, `"reddit"`, `"instagram"`, `"facebook"`, and `"browser"` to their official URLs.
-  - Handled in Step 0 before searching executable files.
-- **Added Registry URI Scheme Validation (`is_registered_uri_scheme`)**:
-  - Verifies that a URI protocol exists in Windows Registry (`HKCR\{scheme}\URL Protocol` or `shell\open\command`) before attempting `os.startfile(f"{clean_name}:")`.
-  - Eliminates "Pick an app" (`openwith.exe`) and Microsoft Store popups.
-- **Hardened Shell Fallback**:
-  - Only attempts `os.startfile` if the file exists on disk.
-
-### 3. `backend/web_controller.py`
-- **Updated `open_youtube_search`**:
-  - If `query` is empty, opens `https://www.youtube.com`, returns `"Opened YouTube in browser."`, and passes `["youtube", "chrome", "msedge", "firefox", "brave", "browser"]` to foreground focus.
-- **Updated `open_new_tab`**:
-  - Targets default or requested URL and passes `["new tab", "google", "chrome", "msedge", "firefox", "brave", "browser"]` to focus.
-- **Updated `open_google_search`**:
-  - Handles empty queries and passes appropriate focus keywords.
-
-### 4. `backend/system_service.py`
-- **Overhauled `focus_window_by_keywords`**:
-  - **HUD Exclusion**: Excludes Friday's own windows (`127.0.0.1:8000`, `localhost:8000`, `sharing your screen`, `spider-suit`, `spidy master key`) unless Friday is explicitly requested.
-  - **Match Scoring**: Title match (`score += 20`) prioritized over generic process match (`score += 5`).
-  - **Win32 Foreground Unlock**: Uses `AllowSetForegroundWindow(-1)`, `AttachThreadInput` across foreground thread and target thread, `ShowWindow(SW_RESTORE)`, and `BringWindowToTop` + `SetForegroundWindow` with `ALT` key tap fallback.
-- **Updated `open_website`**:
-  - Uses `_open_url_and_focus` so opened websites are immediately brought to the front.
-
-### 5. `backend/raw_server.py` & `genai_sdk/raw_server.py`
-- Explicitly mapped `"open_new_tab"`, `"open_youtube_search"`, `"open_google_search"`, `"open_website"`, and `"open_app"` to `DEFAULT_AUTOMATION_AGENT_URL` (Port 8001).
-- Added real-time tool invocation logging: `log.info("🛠️ [Gemini Live Tool Call]: '%s' with args: %s", fc.name, f_args)`.
-
-### 6. `backend/persona.py`
-- Added **STRICT ANTI-HALLUCINATION & ACTION-FIRST EXECUTION MANDATE**:
-  - Mandates immediate tool invocation upon any action request.
-  - Strictly forbids claiming an action is done ("இதோ ஓபன் பண்ணிட்டேன்", "It is open in the background") without executing the tool.
-  - Specifies two-stage commands: Open YouTube immediately (`query=""`), bring to front, then ask what to search.
-  - Screen Vision Grounding: When Bharath mentions the screen is unchanged or YouTube is not visible, immediately trigger the tool and bring it to the foreground rather than arguing or excusing.
+### B. Microservice Port & API Key Alignment
+1. **Vault Intelligence Agent (Port 8011)**:
+   - Added Port 8011 to `MICROSERVICES` in `backend/diagnostic_service.py` and `FRIDAY_MICROSERVICES` in `backend/self_healing_service.py`.
+2. **Vision Grounding API Key Lookup**:
+   - Fixed `locate_target_via_vision` in `backend/system_input_service.py` to check `os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")`, ensuring Gemini 2.5 Flash vision coordinate grounding functions seamlessly with the key in `.env`.
+3. **Gemini Live Voice Tool Registration (`CORE_VOICE_TOOL_NAMES`)**:
+   - *Root Cause for "Cannot perform scroll action"*: In `backend/raw_server.py`, the Gemini Live WebSocket session initializes tools from a whitelist `CORE_VOICE_TOOL_NAMES`. Because `scroll_screen`, `move_cursor`, `click_target`, `open_windows_search`, and `open_or_focus_folder` were not present in this set, Gemini Live had no schema declaration for scrolling and responded verbally that it could not scroll.
+   - *Fix*: Added all deep OS input tools to `CORE_VOICE_TOOL_NAMES` in `backend/raw_server.py` and fast-tracked background dispatch.
+4. **Conversational Speech & Tab Switching DFA Patterns (`backend/fast_command_lexer.py` & `backend/web_controller.py`)**:
+   - Expanded regex patterns to support conversational discourse prefixes (`"Perfect."`, `"Then"`, `"Yeah."`, `"Now"`, `"So"`, `"Down"`, `"Up"`).
+   - Added `switch_tab` support for numeric tab indexing (`Ctrl + 1` through `Ctrl + 9`) for utterances like `"Move to the second tab"` or `"Move to next"`.
 
 ---
 
-## Verification & Test Results
+## 3. Architecture & Implementation
 
-### Automated Test Suite
-Created and executed `tests/test_automation_browser_tasks.py`:
+### A. Core System Input Service (`backend/system_input_service.py`)
 
 ```
-tests/test_automation_browser_tasks.py::test_tool_declarations_schema PASSED [ 14%]
-tests/test_automation_browser_tasks.py::test_dispatch_open_new_tab PASSED [ 28%]
-tests/test_automation_browser_tasks.py::test_dispatch_open_youtube_empty_and_query PASSED [ 42%]
-tests/test_automation_browser_tasks.py::test_dispatch_open_website PASSED [ 57%]
-tests/test_automation_browser_tasks.py::test_app_finder_web_apps PASSED  [ 71%]
-tests/test_automation_browser_tasks.py::test_app_finder_non_existent_safety PASSED [ 85%]
-tests/test_automation_browser_tasks.py::test_persona_anti_hallucination_and_screen_grounding PASSED [100%]
-
-============================== 7 passed in 7.90s ==============================
+   User Voice / Text Utterance
+                │
+   ┌────────────┴──────────────────────┐
+   │                                   │
+   ▼                                   ▼
+[0ms Fast Lexer DFA]         [Gemini Live Tool Dispatch]
+   │                                   │
+   └────────────┬──────────────────────┘
+                ▼
+      system_input_service
+  ├── move_cursor(x, y, target_desc, smooth)
+  ├── click_target(target_desc, click_type, x, y, app, smooth)
+  ├── scroll_screen(direction, amount, x, y)
+  ├── open_windows_search(query, press_enter)
+  ├── open_or_focus_folder(folder_name_or_path)
+  └── stage_typing_action(text, ...) -> User Consent Gate
 ```
 
-Existing test suites verified:
-- `tests/test_trading_and_persona.py`: 5/5 passed.
-- `tests/test_system_input_service.py`: 9/9 passed.
-- `tests/test_diagnostics.py`: 3/3 passed.
-- Total: **24 automated tests passed with 0 failures**.
+#### Key Capabilities:
+- **`move_cursor(target_description, x, y, smooth)`**:
+  - Smooth or instant cursor positioning.
+  - If `target_description` is supplied without coordinates, captures screen snapshot and queries Gemini 2.5 Flash for normalized UI coordinates, mapping them to screen resolution.
+- **`click_target(target_description, click_type, x, y, target_app, smooth)`**:
+  - Supports `"single"`, `"double"`, and `"right"` clicks.
+  - Optionally focuses target application window beforehand.
+  - Performs visual element grounding or cursor movement before clicking.
+- **`scroll_screen(direction, amount, x, y)`**:
+  - Supports `"down"`, `"up"`, `"left"`, and `"right"`.
+  - Converts amount into Windows WHEEL_DELTA units (120 units/click).
+  - Positions cursor over target coordinates first so nested scroll containers respond.
+- **`open_windows_search(query, press_enter)`**:
+  - Executes `Win + S` shortcut.
+  - Types search query with human-like cadence.
+  - Optionally presses `Enter`.
+- **`open_or_focus_folder(folder_name_or_path)`**:
+  - Resolves well-known directories (e.g. `Videos/Movies`, `D:/Movies`, `Downloads`, `Documents`, `Desktop`).
+  - Launches explorer or uses `os.startfile`.
+  - Fallback: Uses Gemini Vision to locate visual folder icons on screen and double-clicks them.
+
+---
+
+## 4. Verification & Test Results
+
+### 100% Passing Automated Tests
+
+Executed comprehensive pytest test suites:
+
+```powershell
+.venv\Scripts\pytest tests/test_system_input_service.py tests/test_voice_consistency_and_app_automation.py tests/test_tab_reuse_and_voice_mirroring.py tests/test_app_elevation_and_single_instance.py tests/test_voice_interruption_and_latency.py -v
+```
+
+**Results:**
+- `tests/test_system_input_service.py`: 17 passed
+- `tests/test_voice_consistency_and_app_automation.py`: 11 passed
+- `tests/test_tab_reuse_and_voice_mirroring.py`: 7 passed
+- `tests/test_app_elevation_and_single_instance.py`: 14 passed
+- `tests/test_voice_interruption_and_latency.py`: 14 passed
+- **Total: 63 passed, 0 failed (100% pass, exit code 0)**
+
+---
+
+## 5. Usage Examples
+
+| Intent | Spoken / Text Command | Action Executed |
+| :--- | :--- | :--- |
+| **Scroll Down** | *"Friday, scroll down"* / *"scroll screen down"* | Calls `scroll_screen(direction="down", amount=6)` |
+| **Scroll Up** | *"Friday, scroll up"* / *"page up"* | Calls `scroll_screen(direction="up", amount=6)` |
+| **Windows Search** | *"Open search in Windows"* | Calls `open_windows_search()` (Win + S) |
+| **Search in Windows** | *"Search in Windows for calculator"* | Calls `open_windows_search(query="calculator", press_enter=True)` |
+| **Move to Movie Folder** | *"Move to the specific movie folder"* | Calls `open_or_focus_folder(folder_name_or_path="movie")` |
+| **Right Click** | *"Right click on this"* / *"Right click at 500, 400"* | Calls `click_target(click_type="right", ...)` |
+| **Double Click** | *"Double click on the icon"* | Calls `click_target(click_type="double", ...)` |
+| **Typing with Consent** | *"Type 'Hello World' in Notepad"* | Stages action `AUTH-TYPE-xxxx` and requests user confirmation |

@@ -1,0 +1,3 @@
+bug_id,severity,component,description,status,remediation
+BUG-001,P3 - Low,spotify_service.py,Spotipy package not installed in environment; falls back to web playback,Documented / Resolved,Install spotipy and configure Spotify Developer App credentials
+BUG-002,P3 - Low,biometrics_service.py,OpenCV DNN Target warning on setPreferableTarget,Documented / Non-blocking,Update OpenCV target config for newer cv2 runtime

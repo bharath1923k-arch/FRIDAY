@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FRIDAY Cyber HUD // 3D Dual-Screen Telemetry</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-space: #070a14;
+      --card-bg: rgba(10, 18, 36, 0.78);
+      --card-border: rgba(0, 229, 255, 0.4);
+      --card-glow: 0 0 25px rgba(0, 229, 255, 0.15);
+      --cyan-neon: #00e5ff;
+      --cyan-dim: rgba(0, 229, 255, 0.6);
+      --gold-neon: #ffd700;
+      --green-neon: #00ff88;
+      --red-neon: #ff3366;
+      --text-main: #e0f7fa;
+      --text-muted: #80deea;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: 'Consolas', 'Courier New', monospace, sans-serif;
+    }
+
+    body {
+      background: var(--bg-space);
+      background-image: 
+        radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.08) 0%, transparent 70%),
+        linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+      color: var(--text-main);
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top HUD Navigation Bar */
+    header {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      background: rgba(7, 12, 24, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1.5px solid var(--card-border);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--cyan-neon);
+      border-radius: 50%;
+      box-shadow: 0 0 12px var(--cyan-neon);
+      animation: pulse-glow 2s infinite alternate;
+    }
+
+    @keyframes pulse-glow {
+      0% { box-shadow: 0 0 6px var(--cyan-neon); transform: scale(0.95); }
+      100% { box-shadow: 0 0 18px var(--cyan-neon); transform: scale(1.05); }
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #fff;
+      text-shadow: 0 0 8px var(--cyan-neon);
+    }
+
+    .header-metrics {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 13px;
+    }
+
+    .metric-chip {
+      background: rgba(0, 229, 255, 0.08);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      padding: 6px 14px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green-neon);
+      box-shadow: 0 0 8px var(--green-neon);
+    }
+
+    .dot.armed {
+      background: var(--red-neon);
+      box-shadow: 0 0 10px var(--red-neon);
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0.3; }
+    }
+
+    /* Main Dashboard Layout */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 340px 1fr 380px;
+      gap: 20px;
+      padding: 20px 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hud-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      border: 1.5px solid var(--card-border);
+      border-radius: 16px;
+      box-shadow: var(--card-glow);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hud-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan-neon), transparent);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(0, 229, 255, 0.2);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      letter-spacing: 1.5px;
+      color: var(--cyan-neon);
+      font-weight: bold;
+    }
+
+    /* Left Panel: Microservice Matrix */
+    .services-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      max-height: calc(100vh - 200px);
+      padding-right: 4px;
+    }
+
+    .service-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 229, 255, 0.05);
+      border: 1px solid rgba(0, 229, 255, 0.15);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+
+    .service-row:hover {
+      background: rgba(0, 229, 255, 0.12);
+      border-color: var(--cyan-neon);
+      transform: translateX(4px);
+    }
+
+    .service-name {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+
+    .service-port {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    /* Center Panel: 3D Holographic Core & Command */
+    .center-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #canvas3d {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    .core-overlay {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .core-status-badge {
+      display: inline-block;
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid var(--cyan-neon);
+      color: var(--cyan-neon);
+      padding: 6px 18px;
+      border-radius: 20px;
+      font-size: 12px;
+      letter-spacing: 2px;
+      margin-bottom: 12px;
+      text-shadow: 0 0 10px var(--cyan-neon);
+    }
+
+    .core-caption {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: #fff;
+      text-shadow: 0 0 20px var(--cyan-neon);
+    }
+
+    .core-subcaption {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      letter-spacing: 1px;
+    }
+
+    /* Right Panel: Winter Arc & Career Radar */
+    .benchmark-card {
+      background: rgba(0, 229, 255, 0.06);
+      border-left: 3px solid var(--gold-neon);
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+    }
+
+    .benchmark-title {
+      font-size: 11px;
+      color: var(--gold-neon);
+      font-weight: bold;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .benchmark-val {
+      font-size: 15px;
+      font-weight: bold;
+      color: #fff;
+    }
+
+    .arc-progress-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .arc-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .wins-box {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(0, 229, 255, 0.2);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-y: auto;
+      max-height: 220px;
+    }
+
+    .win-item {
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: #b2ebf2;
+    }
+
+    .win-item::before {
+      content: "✦ ";
+      color: var(--cyan-neon);
+    }
+
+    /* Control Buttons */
+    .btn-action {
+      background: rgba(0, 229, 255, 0.15);
+      border: 1px solid var(--cyan-neon);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    .btn-action:hover {
+      background: var(--cyan-neon);
+      color: #000;
+      box-shadow: 0 0 15px var(--cyan-neon);
+    }
+
+    .btn-action.armed {
+      border-color: var(--red-neon);
+      background: rgba(255, 51, 102, 0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-logo"></div>
+      <div class="brand-title">FRIDAY // CYBER HUD</div>
+    </div>
+    <div class="header-metrics">
+      <div class="metric-chip">
+        <div class="dot" id="sentryDot"></div>
+        <span id="sentryStatusText">SENTRY: ARMED</span>
+      </div>
+      <div class="metric-chip">
+        <span style="color: var(--cyan-neon);">CPU:</span>
+        <span id="cpuMetric">14%</span>
+      </div>
+      <div class="metric-chip">
+        <span style="color: var(--cyan-neon);">RAM:</span>
+        <span id="ramMetric">42%</span>
+      </div>
+      <div class="metric-chip">
+        <span id="clockMetric">23:15:00</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left: 14 Microservices Matrix -->
+    <div class="hud-card">
+      <div class="card-header">
+        <div class="card-title">MICROSERVICE CLUSTER (14 PORTS)</div>
+        <span style="font-size: 11px; color: var(--green-neon);" id="clusterStatus">ALL ACTIVE</span>
+      </div>
+      <div class="services-grid" id="servicesGrid">
+        <!-- Injected via JavaScript -->
+      </div>
+    </div>
+
+    <!-- Center: 3D Holographic Arc Reactor -->
+    <div class="hud-card center-stage">
+      <canvas id="canvas3d"></canvas>
+      <div class="core-overlay">
+        <div class="core-status-badge">ZERO-TRUST SECURITY CORE ACTIVE</div>
+        <div class="core-caption">F.R.I.D.A.Y. OPERATING SYSTEM</div>
+        <div class="core-subcaption">VAPT OFFENSIVE DEFENSE & CAREER FORGE // VTU 2028</div>
+      </div>
+    </div>
+
+    <!-- Right: Winter Arc & Career Radar -->
+    <div class="hud-card">
+      <div class="card-header">
+        <div class="card-title">WINTER ARC & CAREER RADAR</div>
+        <span style="font-size: 11px; color: var(--gold-neon);">2026-2028</span>
+      </div>
+
+      <div class="benchmark-card">
+        <div class="benchmark-title">INDIA INITIAL VAPT FLOOR</div>
+        <div class="benchmark-val">≥ ₹50,000 / month</div>
+      </div>
+
+      <div class="benchmark-card" style="border-left-color: var(--cyan-neon);">
+        <div class="benchmark-title">AUSTRALIA MATES PLACEMENT</div>
+        <div class="benchmark-val">50 to 70 LPA (~$110k AUD)</div>
+      </div>
+
+      <div class="arc-progress-grid">
+        <div class="arc-row">
+          <span>Active Streak:</span>
+          <span style="color: var(--green-neon); font-weight: bold;" id="streakDays">2 Days</span>
+        </div>
+        <div class="arc-row">
+          <span>Daily Consistency Score:</span>
+          <span style="color: var(--cyan-neon); font-weight: bold;" id="dailyScore">8 / 10 (ELITE)</span>
+        </div>
+        <div class="arc-row">
+          <span>TryHackMe / HTB Labs:</span>
+          <span style="color: #fff; font-weight: bold;" id="labsCompleted">3 Solved</span>
+        </div>
+      </div>
+
+      <div class="card-title" style="margin: 12px 0 8px 0; font-size: 12px;">RECENT 5 DAILY WINS LOGGED:</div>
+      <div class="wins-box" id="winsBox">
+        <div class="win-item">Completed TryHackMe Linux Privilege Escalation room</div>
+        <div class="win-item">Scattered 0-day SSRF defense audit on Friday microservices</div>
+        <div class="win-item">Read 2 RFC networking specifications (DNS & TCP)</div>
+        <div class="win-item">Drafted technical LinkedIn post on enum4linux-ng</div>
+        <div class="win-item">Hit 60-minute deep work session without distraction</div>
+      </div>
+
+      <div class="btn-action" id="toggleSentryBtn" onclick="toggleSentry()">TOGGLE E.D.I.T.H. SENTRY</div>
+    </div>
+  </main>
+
+  <script>
+    // 1. Clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clockMetric').innerText = now.toLocaleTimeString();
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // 2. Microservices list
+    const services = [
+      { name: "Voice Gateway", port: 8000 },
+      { name: "Automation Agent", port: 8001 },
+      { name: "Vision Sentinel Agent", port: 8002 },
+      { name: "Memory & Context", port: 8003 },
+      { name: "Spider-Sense Sentinel", port: 8004 },
+      { name: "Code Intelligence", port: 8005 },
+      { name: "GitHub DevOps", port: 8006 },
+      { name: "LinkedIn Agent", port: 8007 },
+      { name: "Self-Healing Agent", port: 8008 },
+      { name: "Knowledge Agent", port: 8009 },
+      { name: "Master Orchestrator", port: 8010 },
+      { name: "Vault & Security", port: 8011 },
+      { name: "Mail Monitoring", port: 8012 },
+      { name: "Career Hunter Agent", port: 8013 }
+    ];
+
+    const grid = document.getElementById('servicesGrid');
+    services.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'service-row';
+      row.innerHTML = `
+        <div class="service-name">
+          <div class="dot"></div>
+          <span>${s.name}</span>
+        </div>
+        <span class="service-port">:${s.port}</span>
+      `;
+      grid.appendChild(row);
+    });
+
+    // 3. Three.js 3D Holographic Particle Core
+    const canvas = document.getElementById('canvas3d');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+    camera.position.z = 2.4;
+
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+
+    // Particle Sphere
+    const geometry = new THREE.SphereGeometry(1.0, 36, 36);
+    const wireframeMat = new THREE.MeshBasicMaterial({
+      color: 0x00e5ff,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.28
+    });
+    const sphere = new THREE.Mesh(geometry, wireframeMat);
+    scene.add(sphere);
+
+    // Inner Glowing Core Orb
+    const coreGeo = new THREE.SphereGeometry(0.45, 24, 24);
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0x00ffff,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.6
+    });
+    const coreSphere = new THREE.Mesh(coreGeo, coreMat);
+    scene.add(coreSphere);
+
+    // Orbiting Rings
+    const ringGeo = new THREE.RingGeometry(1.3, 1.34, 48);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.4 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 3;
+    scene.add(ring);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      sphere.rotation.y += 0.005;
+      sphere.rotation.x += 0.002;
+      coreSphere.rotation.y -= 0.01;
+      ring.rotation.z += 0.004;
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      if (canvas.clientWidth && canvas.clientHeight) {
+        camera.aspect = canvas.clientWidth / canvas.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+      }
+    });
+
+    // 4. Live Telemetry Fetching from Friday
+    let telemetryPending = false;
+    async function fetchTelemetry() {
+      if (document.hidden || telemetryPending) return;
+      telemetryPending = true;
+      try {
+        await refreshTelemetry(AbortSignal.timeout(5000));
+      } finally {
+        telemetryPending = false;
+      }
+    }
+
+    async function refreshTelemetry(signal) {
+      try {
+        const res = await fetch('/api/telemetry/realtime', { signal });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Number.isFinite(data.cpu)) document.getElementById('cpuMetric').innerText = `${Math.round(data.cpu)}%`;
+          if (data.success && Number.isFinite(data.ram)) document.getElementById('ramMetric').innerText = `${Math.round(data.ram)}%`;
+        }
+      } catch (e) {}
+
+      // Sentry status
+      try {
+        const sRes = await fetch('http://localhost:8002/api/vision/sentry/status', { signal });
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          const dot = document.getElementById('sentryDot');
+          const txt = document.getElementById('sentryStatusText');
+          if (sData.sentry && sData.sentry.is_armed) {
+            dot.className = 'dot armed';
+            txt.innerText = 'SENTRY: ARMED';
+          } else {
+            dot.className = 'dot';
+            txt.innerText = 'SENTRY: STANDBY';
+          }
+        }
+      } catch (e) {}
+
+      // Winter Arc status
+      try {
+        const arcRes = await fetch('http://localhost:8013/api/career/winter_arc/summary', { signal });
+        if (arcRes.ok) {
+          const arcData = await arcRes.json();
+          if (arcData.summary) {
+            document.getElementById('streakDays').innerText = `${arcData.summary.active_streak_days} Days`;
+            document.getElementById('labsCompleted').innerText = `${arcData.summary.total_labs_completed} Solved`;
+          }
+        }
+      } catch (e) {}
+    }
+    setInterval(fetchTelemetry, 3000);
+    fetchTelemetry();
+
+    // 5. Toggle Sentry Mode
+    async function toggleSentry() {
+      try {
+        const sRes = await fetch('http://localhost:8002/api/vision/sentry/status');
+        const sData = await sRes.json();
+        const isArmed = sData.sentry && sData.sentry.is_armed;
+        const endpoint = isArmed ? 'http://localhost:8002/api/vision/sentry/disarm' : 'http://localhost:8002/api/vision/sentry/arm';
+        await fetch(endpoint, { method: 'POST' });
+        fetchTelemetry();
+      } catch (e) {
+        alert('Could not toggle sentry: ' + e);
+      }
+    }
+  </script>
+</body>
+</html>

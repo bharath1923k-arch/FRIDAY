@@ -1,0 +1,8 @@
+# Friday deployment checklist
+
+- Resolve the release blockers and assemble an approved immutable release commit. Compare its source hashes with the reviewed manifest and review pre-existing source and configuration separately.
+- Confirm Windows runtime and locked dependencies, service ownership, approved bind addresses and effective proxy/firewall rules. Python 3.13.14 passed pip check in the installed environment. This does not reproduce deployment dependencies on a clean host.
+- Create consistent SQLite backups and verify restore into temporary paths. Preserve configuration and the prior release in approved storage with secrets protected. Record exact before/after versions.
+- Schedule a change window. Stop and restart only approved workers using the service owner and tracked process handles. Follow the known launcher topology with necessary loopback agents available before gateway startup. Reload orchestrator for its own fixes and gateway for voice and auth; restart the launcher supervisor only as needed for the supervisor code. A gateway restart disconnects existing WebSockets. Exact downtime is unmeasured.
+- Keep existing Ollama defaults and local daemon running. Phase 10 measured first token at 2.71 s when nonresident, 16.0 ms median warm serial, and 46.7 ms median warm paired. These are short controlled cases.
+- Post-restart verify frontend assets, health, auth verify/logout, telemetry authorization, voice reconnect and two-user behavior, staging-approved provider fallback, memory isolation, and canceled jobs. Monitor busy/timeout rate, latency, rejected sessions and disconnects.

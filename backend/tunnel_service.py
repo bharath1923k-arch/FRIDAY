@@ -170,6 +170,18 @@ def start_tunnel(local_port: int = 8000, wait_for_url_timeout: int = 25) -> str:
 
     if tunnel_url:
         _active_tunnel_url = tunnel_url
+
+        # Continuous background pipe drain to prevent Windows 4KB buffer deadlock
+        def _drain_stream(stream):
+            try:
+                for _ in stream:
+                    pass
+            except Exception:
+                pass
+        import threading
+        threading.Thread(target=_drain_stream, args=(tunnel_process.stderr,), daemon=True).start()
+        threading.Thread(target=_drain_stream, args=(tunnel_process.stdout,), daemon=True).start()
+
         with open(TUNNEL_STATE_FILE, "w", encoding="utf-8") as f:
             json.dump({
                 "url": tunnel_url,

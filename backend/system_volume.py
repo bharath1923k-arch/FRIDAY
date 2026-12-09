@@ -9,7 +9,7 @@ _volume_endpoint = None
 _last_known_volume = 50
 _last_known_muted = False
 _last_volume_query_time = 0.0
-_VOLUME_CACHE_TTL = 1.5  # seconds: prevents repeated COM API thread thrashing
+_VOLUME_CACHE_TTL = 0.1  # seconds: rapid refresh for zero-latency UI synchrony
 
 
 def _ensure_com():
@@ -85,8 +85,12 @@ def change_system_volume(action: str, value: Optional[float] = None) -> Optional
         curr = vol.GetMasterVolumeLevelScalar()
 
         if action == "volume_up":
-            step = float(value) / 100.0 if value is not None else 0.05
-            new_val = min(1.0, curr + step)
+            if value is not None and value > 15:
+                # Value is an absolute percentage target from frontend slider / button
+                new_val = max(0.0, min(1.0, float(value) / 100.0))
+            else:
+                step = float(value) / 100.0 if value is not None else 0.10
+                new_val = min(1.0, curr + step)
             vol.SetMute(0, None)
             vol.SetMasterVolumeLevelScalar(new_val, None)
             _last_known_volume = int(round(new_val * 100))
@@ -94,8 +98,12 @@ def change_system_volume(action: str, value: Optional[float] = None) -> Optional
             return _last_known_volume
 
         elif action == "volume_down":
-            step = float(value) / 100.0 if value is not None else 0.05
-            new_val = max(0.0, curr - step)
+            if value is not None and value > 15:
+                # Value is an absolute percentage target from frontend slider / button
+                new_val = max(0.0, min(1.0, float(value) / 100.0))
+            else:
+                step = float(value) / 100.0 if value is not None else 0.10
+                new_val = max(0.0, curr - step)
             vol.SetMasterVolumeLevelScalar(new_val, None)
             _last_known_volume = int(round(new_val * 100))
             return _last_known_volume

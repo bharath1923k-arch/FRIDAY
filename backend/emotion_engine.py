@@ -202,7 +202,7 @@ class EmotionEngine:
         if len(self._recent_mood_history) > 50:
             self._recent_mood_history.pop(0)
 
-        return self.get_full_state()
+        return {**self._user_state, **self.get_full_state()}
 
     def _derive_friday_feelings(self, user_mood: str):
         """Update Friday's internal emotional feelings in reaction to user state."""

@@ -21,6 +21,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple, Callable
+from threading import Event
 from datetime import datetime, timezone
 
 try:
@@ -133,6 +134,22 @@ DEFAULT_CLUSTER_AGENTS = [
         "role": "Encrypted File Vault & Universal Document Inspector",
         "health_path": "/api/health",
         "capabilities": ["vault_storage", "aes_encryption", "document_inspect", "ephemeral_shred"]
+    },
+    {
+        "name": "Mail Monitoring Agent",
+        "port": 8012,
+        "module": "backend.mail_agent:app",
+        "role": "Autonomous Mailbox Surveillance, AI Triage & Voice Briefing",
+        "health_path": "/health",
+        "capabilities": ["mail_monitoring", "inbox_triage", "vip_alerts", "email_drafting", "smtp_dispatch"]
+    },
+    {
+        "name": "Career Hunter Agent",
+        "port": 8013,
+        "module": "backend.career_agent:app",
+        "role": "Autonomous Multi-Channel Career & Opportunity Acquisition",
+        "health_path": "/health",
+        "capabilities": ["career_pipeline", "ats_resume_gen", "anti_bot_audit", "pitch_synthesis", "skill_gap_framing"]
     },
     {
         "name": "Spidy Trading Agent",
@@ -628,8 +645,14 @@ class OrchestratorService:
     # 4. Multi-Agent Autonomous Workflow Engine (DAG Orchestrator)
     # =========================================================================
 
-    def execute_workflow(self, workflow_name: str, parameters: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Execute a cross-agent autonomous workflow."""
+    def execute_workflow(
+        self,
+        workflow_name: str,
+        parameters: Optional[Dict[str, Any]] = None,
+        *,
+        cancelled: Optional[Event] = None,
+    ) -> Dict[str, Any]:
+        """Execute workflow steps; cancellation prevents subsequent dispatch."""
         run_id = f"wf_{uuid.uuid4().hex[:10]}"
         now_iso = datetime.now(timezone.utc).isoformat()
         params = parameters or {}
@@ -680,6 +703,8 @@ class OrchestratorService:
 
         # Step Execution Loop
         for step in steps:
+            if cancelled is not None and cancelled.is_set():
+                break
             s_id = step.get("step_id", f"step_{len(step_results)}")
             agent_name = step.get("agent", "Unknown")
             action = step.get("action")
@@ -711,7 +736,11 @@ class OrchestratorService:
                 step_results[s_id] = {"status": "failed", "error": str(e)}
                 break
 
-        final_status = "FAILED" if has_failure else "COMPLETED"
+        was_cancelled = cancelled is not None and cancelled.is_set()
+        if was_cancelled:
+            final_status = "CANCELLED"
+        else:
+            final_status = "FAILED" if has_failure else "COMPLETED"
         updated_iso = datetime.now(timezone.utc).isoformat()
 
         with self._get_conn() as conn:
@@ -729,7 +758,7 @@ class OrchestratorService:
         )
 
         return {
-            "success": not has_failure,
+            "success": final_status == "COMPLETED",
             "workflow_id": run_id,
             "workflow_name": workflow_name,
             "status": final_status,
